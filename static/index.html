@@ -8,11 +8,16 @@
 </head>
 <body>
   <header class="app-header">
-    <div class="brand"><span class="brand-icon">⚡</span><h1>MCP Server Generator</h1><span class="subtitle">可视化定义 Tools，导出可运行项目</span></div>
-    <div class="actions"><button id="themeBtn" aria-label="切换明暗主题" title="切换明暗主题">☀️ 浅色</button><button id="exampleBtn">载入示例</button><button id="previewBtn">生成预览</button><button id="downloadBtn" class="primary">下载 ZIP</button></div>
+    <div class="brand"><span class="brand-icon">⚡</span><h1>MCP Server Generator</h1></div>
+    <div class="actions"><button id="themeBtn" aria-label="切换明暗主题" title="切换明暗主题">☀️ 浅色</button><button id="exampleBtn">载入示例</button><button id="importBtn">导入 API / 规格</button><button id="debugBtn">启动调试</button><button id="previewBtn">生成预览</button><button id="downloadBtn" class="primary">下载 ZIP</button></div>
   </header>
   <main class="workspace">
     <aside class="sidebar">
+      <div class="card"><div class="card-title"><h2>我的项目</h2><button class="compact" id="save">保存版本</button></div>
+      <select id="project"></select>
+      <div class="field"><select id="versions"></select></div>
+      <div class="cluster"><button id="open">打开版本</button><button id="copy">另存为</button><button class="danger" id="delete">删除</button></div>
+      <label class="check"><input type="checkbox" id="cache">在此浏览器自动保存草稿</label><p class="tiny" id="draft"></p></div>
       <div class="card"><h2>项目配置</h2><div class="field"><label for="name">名称</label><input id="name" value="My MCP Server"></div><div class="field"><label for="package">项目包名</label><input id="package" value="my_mcp_server"></div><div class="field"><label for="desc">描述</label><textarea id="desc">Generated MCP server</textarea></div><div class="field"><label for="transport">传输</label><select id="transport"><option value="stdio">stdio（推荐）</option><option value="streamable-http">Streamable HTTP</option></select></div><div id="http" class="row" hidden><div><label for="host">Host</label><input id="host" value="127.0.0.1"></div><div><label for="port">Port</label><input id="port" type="number" value="8000"></div></div></div>
       <div class="card"><div class="card-title"><h2>Tools</h2><button id="addToolBtn" class="compact" aria-label="添加 Tool">＋</button></div><div id="tools"></div></div>
     </aside>
@@ -22,5 +27,21 @@
     </section>
     <section class="preview-pane"><h2>项目预览</h2><div id="status" class="status">点击“生成预览”</div><div id="tabs" class="tabs"></div><pre id="code">// 生成文件显示于此</pre></section>
   </main>
+  <dialog id="importer">
+    <div class="card-title"><h2>从接口定义导入</h2><button onclick="this.closest('dialog').close()">关闭</button></div>
+    <p>支持 OpenAPI 3.x、Swagger 2.0、Postman、cURL 及 server-spec.json</p>
+    <input type="file" id="file" accept=".json,.yaml,.yml,.txt">
+    <div class="field"><textarea rows="8" id="source" placeholder="粘贴 JSON、YAML 或 cURL 命令"></textarea></div>
+    <input id="base" placeholder="可选 · API 基地址（含路径前缀）">
+    <p class="tiny">导入会替换编辑区。请先保存修改，并用环境变量替换明文凭据。</p>
+    <div class="cluster"><button id="parse">解析</button><button id="all">全选 / 清空</button><button class="primary" id="apply" disabled>导入选中项</button></div>
+    <p id="warnings"></p><div id="choices"></div>
+  </dialog>
+  <dialog id="runtime">
+    <div class="card-title"><h2>临时服务 · stdio</h2><select id="env" style="width:auto"><option value="DEV">开发</option><option value="TEST">测试</option><option value="PROD">生产</option></select>
+      <button id="start" class="primary">启动并连接</button><button id="stop">停止并关闭</button></div>
+    <p id="runtimeInfo">仅运行模板和 HTTP 工具，15 分钟后停止。调用会发送真实请求，请先检查目标和参数。</p>
+    <iframe title="MCP 调试客户端" id="client" hidden></iframe>
+  </dialog>
   <script src="/static/app.js"></script>
-</body></html>
+<script src="/static/projects.js"></script></body></html>

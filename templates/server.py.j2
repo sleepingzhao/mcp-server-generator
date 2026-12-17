@@ -1,0 +1,81 @@
+from __future__ import annotations
+import json
+import os
+import re
+import subprocess
+from typing import Any, Annotated, Literal
+from pydantic import Field
+from urllib import parse, request
+from mcp.server.mcpserver import MCPServer
+mcp = MCPServer({{ name }})
+
+def _format_value(value: Any, values: dict[str, Any]) -> Any:
+    if isinstance(value, str):
+        def substitute(match):
+            if match[1]:
+                return os.environ[match[1]]
+            if match[2] not in values:
+                raise ValueError("未知占位符 " + match[2])
+            return str(values[match[2]])
+        return re.sub(r"\$\{ENV:([A-Za-z_]\w*)\}|\{([A-Za-z_]\w*)\}", substitute, value)
+    if isinstance(value, list): return [_format_value(item, values) for item in value]
+    if isinstance(value, dict): return {key: _format_value(item, values) for key, item in value.items()}
+    return value
+
+def _static_call(config: dict[str, Any], values: dict[str, Any]) -> Any:
+    return _format_value(config["response"], values)
+
+def _http_call(config: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    method = config["method"]
+    encoded = {k:parse.quote(str(v),safe="") for k,v in values.items()}
+    url = _format_value(config["url"],encoded)
+    def mapping(section):
+        out = {}
+        for k,v in config.get(section,{}).items():
+            match = re.fullmatch(r"\{(\w+)\}",v) if isinstance(v,str) else None
+            item = values[match[1]] if match else _format_value(v,values)
+            if item is not None:
+                out[k] = str(item) if section=="headers" else item
+        return out
+    headers, query, body = map(mapping, ("headers","query","body"))
+    mode = config.get("params_mode", "auto")
+    used = {name for name in values if "{" + name + "}" in json.dumps(config)}
+    remaining = {key: value for key, value in values.items() if key not in used and value is not None}
+    if mode == "query" or (mode == "auto" and method == "GET"): query = {**query, **remaining}
+    elif mode == "body" or (mode == "auto" and method != "GET"): body = {**body, **remaining}
+    if query: url += ("&" if "?" in url else "?") + parse.urlencode(query, doseq=True)
+    data = None
+    if method != "GET" and body:
+        data = json.dumps(body).encode("utf-8"); headers.setdefault("Content-Type", "application/json")
+    req = request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with request.urlopen(req, timeout=config.get("timeout", 30)) as response:
+            raw = response.read(4194305)
+            if len(raw)>4194304: raise ValueError("响应超过 4 MiB")
+            raw = raw.decode("utf-8", errors="replace")
+            mode = config.get("response_mode", "auto")
+            if mode == "text": payload = raw
+            else:
+                try: payload = json.loads(raw)
+                except json.JSONDecodeError:
+                    if mode == "json": raise RuntimeError("HTTP 响应不是合法 JSON")
+                    payload = raw
+            return {"status": response.status, "data": payload}
+    except Exception as exc: raise RuntimeError(f"HTTP request failed: {exc}") from exc
+
+def _command_call(config: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    executable = _format_value(config["executable"], values)
+    args = [_format_value(item, values) for item in config.get("args", [])]
+    cwd = _format_value(config.get("cwd", ""), values) or None
+    extra_env = _format_value(config.get("env", {}), values)
+    stdin = _format_value(config.get("stdin", ""), values) or None
+    try: result = subprocess.run([executable, *args], input=stdin, cwd=cwd, env={**os.environ, **extra_env}, capture_output=True, text=True, timeout=config["timeout"], check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc: raise RuntimeError(f"Command failed: {exc}") from exc
+    payload = {"exitCode": result.returncode, "stdout": result.stdout, "stderr": result.stderr}
+    if result.returncode not in config.get("allowed_exit_codes", [0]): raise RuntimeError(f"Command exited with {result.returncode}: {result.stderr.strip()}")
+    return payload
+
+{{ functions }}
+
+if __name__ == "__main__":
+    mcp.run(transport={{ transport }}{% if http %}, host=os.getenv("MCP_BIND_HOST",{{ host }}), port={{ port }}{% endif %})

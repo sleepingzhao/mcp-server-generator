@@ -24,6 +24,9 @@
           onclick="dismissRail()"
         ></button>
       </div>
+      <button class="nav" data-i="terminal" id="openClient">
+        MCP Client<span id="clientCount" hidden></span>
+      </button>
       <div class="section-title">项目</div>
       <button class="nav" data-i="folder" data-dialog="library">
         我的项目
@@ -298,7 +301,8 @@
         <button data-close>关闭</button>
       </div>
       <div class="cluster">
-        <button id="latestDemo" class="link">05　开发效率</button
+        <button id="latestDemo" class="link">5.1　双工作区</button
+        ><button id="efficiencyDemo">05　开发效率</button
         ><button id="debugDemo">04　调试工作台</button
         ><button id="uiDemo">03　界面改版</button
         ><button id="previousDemo">02　订单回归测试</button>
@@ -308,7 +312,7 @@
         muted
         playsinline
         preload="none"
-        src="/static/demo-05.mp4"
+        src="/static/demo-05.1.mp4"
       ></video>
       <div id="chapters" class="cluster"></div>
     </dialog>
@@ -358,6 +362,20 @@
       </p>
       <div id="varList"></div>
       <div class="actions"><button id="clearValues">清空本环境</button></div>
+    </dialog>
+    <dialog id="clientWorkspace" aria-label="MCP Client">
+      <iframe title="完整 MCP Client" id="suiteClient"></iframe>
+    </dialog>
+    <dialog id="clientHelp">
+      <div class="card-title">
+        <h2>连接 MCP Client</h2>
+        <button data-close>关闭</button>
+      </div>
+      <p>
+        将配套的 mcp-client 与生成器放在同一父目录，或在生成器的 Python
+        环境中安装 Client 的 wheel 包，然后重启生成器。
+      </p>
+      <p class="tiny">编辑、预览和导出项目可继续独立使用。</p>
     </dialog>
     <dialog id="runtime">
       <div class="card-title">

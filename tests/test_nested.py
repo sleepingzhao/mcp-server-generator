@@ -4,7 +4,6 @@ from generator import generate_project
 from importers import parse
 from nested import normalize
 from app import app
-from runtime import CLIENT
 
 DOC = (Path(__file__).resolve().parents[1] / "examples/orders.yaml").read_text()
 
@@ -46,9 +45,7 @@ class NestedTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize({"type": "array", "items": {"$ref": "https://example.org"}})
 
-    @unittest.skipUnless(
-        (CLIENT / "connections.py").exists(), "sibling client required"
-    )
+    @unittest.skipUnless("mcp_preview" in app.extensions, "requires MCP Client")
     def test_runtime(self):
         spec, _ = parse(DOC)
         c = app.test_client()

@@ -1,13 +1,14 @@
-"""Optional integration with a sibling mcp-client checkout."""
+"""Optional local MCP Client package and temporary project runtime."""
 
 import asyncio
+import importlib.util
 import os
 import re
 import sys
 import tempfile
 from pathlib import Path
 
-from flask import request, send_from_directory
+from flask import request
 
 from generator import generate_project, validate_spec
 
@@ -23,14 +24,35 @@ runpy.run_path(sys.argv[1],run_name="__main__",init_globals={"_runtime_env":valu
 """
 
 
-def install(app):
-    if not (CLIENT / "connections.py").is_file():
-        return
-    sys.path.append(str(CLIENT))
-    from connections import api, manager, run_async
-    from mcp_client import McpServerConfig
+def load_client():
+    """Prefer the paired source checkout for development. No sys.path changes."""
+    if (CLIENT / "integration.py").is_file():
+        spec = importlib.util.spec_from_file_location(
+            "_local_mcp_client",
+            CLIENT / "__init__.py",
+            submodule_search_locations=[str(CLIENT)],
+        )
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = package
+        spec.loader.exec_module(package)
+        return importlib.import_module(spec.name + ".integration")
+    if importlib.util.find_spec("mcp_client_kit") is not None:
+        return importlib.import_module("mcp_client_kit.integration")
+    return None
 
-    app.register_blueprint(api)
+
+def install(app):
+    client = load_client()
+
+    @app.get("/api/integration")
+    def availability():
+        return {"ok": True, "available": client is not None}
+
+    if client is None:
+        return
+    manager = client.mount(app)
+    run_async = client.run_async
+    McpServerConfig = client.McpServerConfig
     lock = asyncio.Lock()
     active = {}
 
@@ -71,28 +93,12 @@ def install(app):
                 await stop()
                 raise
 
-    @app.get("/debug")
-    def debugger():
-        return send_from_directory(CLIENT / "static", "index.html")
-
-    @app.get("/static/client.css")
-    def client_css():
-        return send_from_directory(CLIENT / "static", "client.css")
-
-    @app.get("/static/workbench.js")
-    def workbench():
-        return send_from_directory(CLIENT / "static", "workbench.js")
-
-    @app.get("/static/debug.js")
-    def script():
-        return send_from_directory(CLIENT / "static", "debug.js")
-
     @app.post("/api/runtime")
     def runtime():
         data = request.get_json()
         if data.get("stop") is True:
             run_async(change())
-            return dict(ok=True)
+            return {"ok": True}
         spec = validate_spec(data)
         spec["transport"] = "stdio"
         spec["tools"] = [t for t in spec["tools"] if t["handler"] != "command"]
@@ -109,7 +115,9 @@ def install(app):
         ):
             raise ValueError("调试变量需要字符串，单项最多 16384 字符")
         env = {}
-        for key in re.findall(r"^([A-Za-z_]\w*)=", project.files[".env.example"], re.M):
+        for key in re.findall(
+            r"^([A-Za-z_]\w*)=", project.files[".env.example"], re.MULTILINE
+        ):
             if key.startswith(("LD_", "PYTHON", "DYLD_")) or key in ("PATH", "HOME"):
                 raise ValueError("环境变量名受限")
             source = "MCP_" + profile + "_" + key
@@ -136,4 +144,4 @@ def install(app):
             )
         except Exception as e:
             raise ValueError(f"启动失败 {e}") from e
-        return dict(ok=True)
+        return {"ok": True}

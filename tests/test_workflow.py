@@ -8,7 +8,6 @@ from pathlib import Path
 from app import app
 from generator import generate_project
 from importers import parse
-from runtime import CLIENT
 
 DOC = """
 openapi: 3.1.0
@@ -118,9 +117,7 @@ class Workflow(unittest.TestCase):
         self.c.delete(url)
         self.assertFalse(self.c.get(url).json["versions"])
 
-    @unittest.skipUnless(
-        (CLIENT / "connections.py").exists(), "sibling mcp-client needed"
-    )
+    @unittest.skipUnless("mcp_preview" in app.extensions, "requires MCP Client")
     def test_debug(self):
         s = dict(
             name="demo",

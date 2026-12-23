@@ -446,3 +446,29 @@ iframe {
   display: grid;
   gap: 15px;
 }
+
+#openClient .ico {
+  color: var(--blue);
+}
+#clientCount {
+  font-size: 12px;
+  color: var(--green);
+  margin-left: auto;
+}
+#clientWorkspace {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  border-radius: 0;
+  overflow: hidden;
+}
+#suiteClient {
+  display: block;
+  border: 0;
+  border-radius: 0;
+  width: 100%;
+  height: 100%;
+}

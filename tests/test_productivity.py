@@ -12,7 +12,6 @@ from app import app
 from generator import generate_project, validate_spec
 from importers import parse
 from response_rules import parse_path
-from runtime import CLIENT
 
 URL = "${ENV:API_BASE}/orders"
 TOOL = {
@@ -114,9 +113,7 @@ class Productivity(unittest.TestCase):
             with self.assertRaisesRegex(ToolError, r"\[RESPONSE\]"):
                 pick(payload, bad)
 
-    @unittest.skipUnless(
-        (CLIENT / "connections.py").exists(), "requires sibling client"
-    )
+    @unittest.skipUnless("mcp_preview" in app.extensions, "requires MCP Client")
     def test_temporary_env(self):
         c = app.test_client()
         self.addCleanup(c.post, "/api/runtime", json={"stop": True})

@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 projects.sqlite3*
 test-cases.sqlite3*
+
+instance/client/

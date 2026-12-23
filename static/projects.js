@@ -9,7 +9,7 @@ async function jsonApi(path, body, method = body ? "POST" : "GET") {
   });
   if (r.status === 413) throw Error("文件超过 4 MiB");
   if (r.status === 404 && path.startsWith("runtime"))
-    throw Error("请在同级目录安装 mcp-client");
+    throw Error("请使用同级的新版 mcp-client，或安装配套 Client 包后重启");
   const result = await r.json();
   if (!result.ok) throw Error(result.error);
   return result;
@@ -139,6 +139,7 @@ installFinder(() => [
     run: () => selectTool(i),
   })),
   ...[
+    "#openClient",
     "#importBtn",
     "#syncMode",
     "#envBtn",
@@ -159,6 +160,50 @@ installFinder(() => [
     };
   }),
 ]);
+// Keep the iframe mounted when returning to the editor. No reload, no
+// resubmission and no persistence of tool inputs to browser storage.
+const suite = $("suiteClient");
+const workspace = $("clientWorkspace");
+function showClient() {
+  suite.contentWindow.postMessage(
+    { type: "client-show", theme: document.documentElement.dataset.theme },
+    location.origin,
+  );
+  suite.focus();
+}
+suite.onload = () => {
+  if (workspace.open && suite.hasAttribute("src")) showClient();
+};
+action("openClient", async () => {
+  dismissRail();
+  if (!suite.hasAttribute("src")) {
+    if (!(await jsonApi("integration")).available) {
+      $("clientHelp").showModal();
+      return;
+    }
+    suite.src = "/client/";
+    workspace.showModal();
+  } else {
+    workspace.showModal();
+    showClient();
+  }
+});
+window.addEventListener("message", (e) => {
+  if (e.origin !== location.origin || e.source !== suite.contentWindow) return;
+  if (e.data?.type === "client-back") workspace.close();
+  if (e.data?.type === "client-count" && Number.isInteger(e.data.count)) {
+    const count = $("clientCount");
+    count.hidden = e.data.count < 1;
+    count.textContent = e.data.count > 0 ? e.data.count + " 在线" : "";
+  }
+  if (
+    e.data?.type === "client-theme" &&
+    ["light", "dark"].includes(e.data.theme)
+  ) {
+    applyTheme(e.data.theme);
+    localStorage.setItem("mcp_generator_theme", e.data.theme);
+  }
+});
 let runtimeProject;
 $("debugBtn").onclick = () => $("runtime").showModal();
 $("resume").onclick = () => {
@@ -296,8 +341,17 @@ try {
 projects().catch((e) => setStatus(e.message, true));
 const movie = $("replay").querySelector("video");
 const editions = {
-  5: [
+  5.1: [
     "latestDemo",
+    [
+      [0, "打开 Client"],
+      [12, "切换工作区"],
+      [22, "连接隔离"],
+      [32, "独立使用"],
+    ],
+  ],
+  5: [
+    "efficiencyDemo",
     [
       [0, "复制与同步"],
       [16, "环境变量"],
@@ -352,6 +406,6 @@ for (const [version, [id]] of Object.entries(editions))
   $(id).onclick = () => playEdition(Number(version));
 $("replayBtn").onclick = () => {
   $("replay").showModal();
-  playEdition(5);
+  playEdition(5.1);
 };
 $("replay").onclose = () => movie.pause();

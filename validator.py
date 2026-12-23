@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import keyword
+from nested import normalize
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -134,6 +135,12 @@ def validate_spec(raw: Any) -> dict[str, Any]:
                 "model_validate",
             ):
                 raise SpecError(f"参数 {p_name} 为保留名")
+            extra = {}
+            if p.get("schema") is not None:
+                schema = normalize(p["schema"])
+                if schema.get("type") != p_type or p_type not in ("object", "array"):
+                    raise SpecError(f"参数 {p_name} 类型与嵌套模型不一致")
+                extra["schema"] = schema
             clean_params.append(
                 {
                     "name": p_name,
@@ -141,6 +148,7 @@ def validate_spec(raw: Any) -> dict[str, Any]:
                     "description": str(p.get("description") or ""),
                     "required": required,
                     "enum": enum,
+                    **extra,
                 }
             )
         config = tool.get("config") or {}

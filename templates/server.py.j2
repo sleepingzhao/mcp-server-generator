@@ -5,9 +5,18 @@ import re
 import subprocess
 from typing import Any, Annotated, Literal
 from pydantic import Field
+from jsonschema import Draft202012Validator
 from urllib import parse, request
 from mcp.server.mcpserver import MCPServer
 mcp = MCPServer({{ name }})
+
+def _check(name, value, schema):
+    if value is None:
+        return
+    error = next(Draft202012Validator(schema).iter_errors(value), None)
+    if error:
+        raise ValueError(f"{name}{error.json_path[1:]} · {error.message}")
+
 
 def _format_value(value: Any, values: dict[str, Any]) -> Any:
     if isinstance(value, str):

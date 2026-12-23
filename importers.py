@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
+from nested import normalize
 from validator import TYPE_MAP, validate_spec
 
 METHODS = {"get", "post", "patch", "put", "delete"}
@@ -158,6 +159,11 @@ def operations(doc, base, warnings):
                         required=required,
                         description=desc or schema.get("description", ""),
                         enum=enum,
+                        **(
+                            {"schema": normalize(schema, resolve)}
+                            if kind in ("object", "array")
+                            else {}
+                        ),
                     )
                 )
                 if loc == "path":
@@ -189,7 +195,11 @@ def operations(doc, base, warnings):
                     warnings.append(name + " 已跳过，仅支持 application/json")
                     continue
             if body:
-                schema = resolve(body["schema"])
+                try:
+                    schema = normalize(body["schema"], resolve)
+                except ValueError as exc:
+                    warnings.append(f"{name} 已跳过，{exc}")
+                    continue
                 if not schema.get("properties"):
                     warnings.append(name + " 已跳过，请求体需要对象属性")
                     continue

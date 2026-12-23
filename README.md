@@ -49,7 +49,7 @@ python -m unittest discover -s tests -v
 使用 Python 3.10+ 和官方 MCP Python SDK 2.3 至 2.x。新导出的服务使用 MCPServer。旧项目的 server-spec.json 可直接导入再生成，旧版 server.py 仍需在原来的 1.x 环境运行。
 
 - 选择「导入 API / 规格」，上传文件或粘贴文本，解析后勾选接口。导入会替换编辑区，先保存当前版本。
-- 支持 OpenAPI 3.0/3.1、Swagger 2.0 的 JSON 和 YAML 文档，支持本地引用、路径、查询、请求头、JSON 对象请求体、简单枚举及部分 API Key 和 Bearer 定义。相对地址需填写绝对基地址。保留响应描述供查阅，不执行响应校验。暂不解析外部引用、组合模型和 multipart。
+- 支持 OpenAPI 3.0/3.1、Swagger 2.0 的 JSON 和 YAML 文档，支持本地引用、路径、查询、请求头、JSON 对象请求体、简单枚举及部分 API Key 和 Bearer 定义。相对地址需填写绝对基地址。保留响应描述供查阅，不执行响应校验。暂不解析外部引用、oneOf、anyOf 和 multipart。
 - cURL 仅解析常用 -X、-H、-d 和 JSON 数据选项。Postman 支持文件夹与 raw JSON 请求。两者以请求样例导入，检查变量和鉴权后再运行。不会执行 shell 或脚本。
 - 保存版本会追加到运行生成器的机器上的 projects.sqlite3。打开历史版本后再次保存即可回滚，另存为可复制项目。删除会清除全部版本。浏览器草稿缓存默认关闭，取消勾选会清除缓存。数据库、下载文件和草稿都不加密，请只使用环境变量占位符。
 - 命令行可执行 `python cli.py api.yaml --base https://example.org/api -o generated`。输出目录必须尚不存在。导出包括依赖、测试、Dockerfile 与 Compose 配置。用 `python -m unittest discover -s tests` 检查输出项目。HTTP 容器默认只发布到宿主机回环地址，stdio 用 `docker compose run --rm -T server`。
@@ -72,3 +72,9 @@ docker build --network=none -t my-mcp .
 ```
 
 检测到 wheels 目录后只使用本地依赖，缺包时构建失败。目录不会打进最终镜像。
+
+## 第 02 版 · 订单报价示例
+
+点击页面顶部「本版演示」可离线观看 48 秒操作动画，播放器下方可跳到指定章节。动画使用本地模拟服务。examples/orders.yaml 仅包含接口定义，调试时需自行提供对应报价接口或更改基地址。
+
+导入支持有界的本地引用展开、对象 allOf 组合、嵌套对象与对象数组。保留嵌套字段的必填、简单枚举、长度、数量及数值上下限，生成的服务在请求前检查嵌套数据。暂不支持递归模型、oneOf 和 anyOf。展开限制为 16 层和 1500 个节点。修改参数类型会移除其导入的模型。嵌入调试的用例库按项目名称、包名、运行环境和 HTTP 目标列表隔离，保存于运行目录下的 test-cases.sqlite3。切换目标前可导出用例。

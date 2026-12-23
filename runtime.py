@@ -42,7 +42,7 @@ def install(app):
         if tmp:
             tmp.cleanup()
 
-    async def change(project=None, env=None):
+    async def change(project=None, env=None, identity=None):
         async with lock:
             await stop()
             if not project:
@@ -56,7 +56,7 @@ def install(app):
                     args=["-I", "-c", LIMITS, str(path)],
                     env=env,
                 )
-                await manager.connect("default", cfg)
+                await manager.connect("default", cfg, identity)
 
                 async def expire():
                     async with lock:
@@ -101,7 +101,14 @@ def install(app):
             if source in os.environ:
                 env[key] = os.environ[source]
         try:
-            run_async(change(project, env))
+            targets = sorted(
+                (t["name"], t["config"].get("method"), t["config"].get("url"))
+                for t in spec["tools"]
+                if t["handler"] == "http"
+            )
+            run_async(
+                change(project, env, [spec["name"], spec["package"], profile, targets])
+            )
         except Exception as e:
             raise ValueError(f"启动失败 {e}") from e
         return dict(ok=True)

@@ -231,3 +231,15 @@ try {
   setStatus("草稿无效", true);
 }
 projects().catch((e) => setStatus(e.message, true));
+const movie = $("replay").querySelector("video");
+$("replayBtn").onclick = () => {
+  $("replay").showModal();
+  movie.play().catch(() => setStatus("请使用播放器控件开始播放"));
+};
+$("replay").onclose = () => movie.pause();
+for (const btn of $("replay").querySelectorAll("[data-second]")) {
+  btn.onclick = () => {
+    movie.currentTime = Number(btn.dataset.second);
+    movie.play();
+  };
+}

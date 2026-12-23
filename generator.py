@@ -17,11 +17,16 @@ HANDLERS = {"static": "_static_call", "http": "_http_call", "command": "_command
 
 def _function(tool: dict[str, Any], index: int) -> str:
     signature = []
+    checks = []
     for p in tool["params"]:
         hint = TYPE_MAP[p["type"]]
         if p["enum"]:
             hint = f"Literal[{', '.join(repr(x) for x in p['enum'])}]"
-        if p["description"]:
+        if p.get("schema"):
+            schema = {**p["schema"], "description": p["description"]}
+            hint = f"Annotated[{hint}, Field(json_schema_extra={schema!r})]"
+            checks.append(f"    _check({p['name']!r}, {p['name']}, {schema!r})")
+        elif p["description"]:
             hint = f"Annotated[{hint}, Field(description={p['description']!r})]"
         signature.append(
             f"{p['name']}: {hint}"
@@ -34,6 +39,7 @@ def _function(tool: dict[str, Any], index: int) -> str:
         f"@mcp.tool(name={tool['name']!r})",
         f"def tool_{index}_{tool['function_name']}({', '.join(signature)}) -> Any:",
         f"    {doc!r}",
+        *checks,
         f"    values = {{{args_dict}}}",
     ]
     call = HANDLERS[tool["handler"]]
@@ -101,7 +107,7 @@ stdio 模式可把 mcp-config.json 合并到 MCP Client 配置中，并把 serve
         tool.pop("function_name", None)
     files = {
         "server.py": source,
-        "requirements.txt": "mcp>=2.3,<3\n",
+        "requirements.txt": "mcp>=2.3,<3\njsonschema>=4.20,<5\n",
         "README.md": readme,
         "mcp-config.json": json.dumps(config, ensure_ascii=False, indent=2) + "\n",
         "server-spec.json": json.dumps(public_spec, ensure_ascii=False, indent=2)
@@ -119,11 +125,13 @@ stdio 模式可把 mcp-config.json 合并到 MCP Client 配置中，并把 serve
     import yaml
 
     files["docker-compose.yml"] = yaml.safe_dump({"services": {"server": compose}})
-    files[".dockerignore"] = "*\n!server.py\n!requirements.txt\n!wheels/\n!wheels/*.whl\n"
+    files[".dockerignore"] = (
+        "*\n!server.py\n!requirements.txt\n!wheels/\n!wheels/*.whl\n"
+    )
     keys = sorted(set(re.findall(r"\$\{ENV:([A-Za-z_]\w*)\}", source)))
     files[".env.example"] = "".join(k + "=\n" for k in keys)
     files["pyproject.toml"] = (
-        f'[project]\nname = "{spec["slug"]}"\nversion = "0.1.0"\nrequires-python = ">=3.10"\ndependencies = ["mcp>=2.3,<3"]\n'
+        f'[project]\nname = "{spec["slug"]}"\nversion = "0.1.0"\nrequires-python = ">=3.10"\ndependencies = ["mcp>=2.3,<3", "jsonschema>=4.20,<5"]\n'
     )
     files["Dockerfile"] = (
         'FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN --mount=type=bind,target=/build if [ -d /build/wheels ]; then pip install --no-cache-dir --no-index --find-links=/build/wheels -r requirements.txt; else pip install --no-cache-dir -r requirements.txt; fi\nCOPY --chown=65534:65534 server.py .\nUSER 65534\nCMD ["python","server.py"]\n'

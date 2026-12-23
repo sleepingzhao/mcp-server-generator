@@ -9,7 +9,7 @@
 <body>
   <header class="app-header">
     <div class="brand"><span class="brand-icon">⚡</span><h1>MCP Server Generator</h1></div>
-    <div class="actions"><button id="themeBtn" aria-label="切换明暗主题" title="切换明暗主题">☀️ 浅色</button><button id="exampleBtn">载入示例</button><button id="importBtn">导入 API / 规格</button><button id="debugBtn">启动调试</button><button id="previewBtn">生成预览</button><button id="downloadBtn" class="primary">下载 ZIP</button></div>
+    <div class="actions"><button id="replayBtn">▶ 本版演示</button><button id="themeBtn" aria-label="切换明暗主题" title="切换明暗主题">☀️ 浅色</button><button id="exampleBtn">载入示例</button><button id="importBtn">导入 API / 规格</button><button id="debugBtn">启动调试</button><button id="previewBtn">生成预览</button><button id="downloadBtn" class="primary">下载 ZIP</button></div>
   </header>
   <main class="workspace">
     <aside class="sidebar">
@@ -27,6 +27,11 @@
     </section>
     <section class="preview-pane"><h2>项目预览</h2><div id="status" class="status">点击“生成预览”</div><div id="tabs" class="tabs"></div><pre id="code">// 生成文件显示于此</pre></section>
   </main>
+  <dialog id="replay">
+    <div class="card-title"><h2>02　从接口定义到回归测试</h2><button onclick="this.closest('dialog').close()">关闭</button></div>
+    <video controls muted playsinline preload="none" src="/static/demo-02.mp4"></video>
+    <div class="cluster"><button data-second="3">01　导入接口</button><button data-second="16">02　填写参数</button><button data-second="27">03　重跑用例</button></div>
+  </dialog>
   <dialog id="importer">
     <div class="card-title"><h2>从接口定义导入</h2><button onclick="this.closest('dialog').close()">关闭</button></div>
     <p>支持 OpenAPI 3.x、Swagger 2.0、Postman、cURL 及 server-spec.json</p>

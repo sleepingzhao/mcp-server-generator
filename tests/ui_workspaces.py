@@ -163,3 +163,55 @@ class Workspaces(unittest.TestCase):
             expect(p.locator("#env-var-ORDERS_DB")).to_have_value(str(path))
             p.click("[data-env=TEST]")
             expect(p.locator("#env-var-ORDERS_DB")).to_have_value("")
+
+    def test_upstream_selection(self):
+        p = self.page
+        p.goto("/")
+
+        def respond(route):
+            self.assertEqual(
+                route.request.post_data_json["values"], {"ORDERS_KEY": "demo-only"}
+            )
+            route.fulfill(
+                json=dict(
+                    ok=True,
+                    tools=[
+                        dict(
+                            upstream="lookup",
+                            description="查询订单",
+                            input_schema={
+                                "type": "object",
+                                "properties": {"id": {"type": "integer"}},
+                            },
+                        ),
+                        dict(upstream="refund", description="退款", input_schema={}),
+                    ],
+                )
+            )
+
+        p.route("**/api/proxy/discover", respond)
+        p.click("#proxyBtn")
+        p.fill("#upSource", "orders")
+        p.fill("#upURL", "https://example.org/mcp")
+        p.click("#upAdvanced summary")
+        p.fill("#upToken", "ORDERS_KEY")
+        p.fill("#upValueInput", "demo-only")
+        p.click("#upDiscover")
+        expect(p.locator("#upList label")).to_have_count(2)
+        expect(p.locator("#upApply")).to_be_disabled()
+        p.locator("#upList label").first.click()
+        alias = p.get_by_label("lookup 对外工具名")
+        alias.fill("greet")
+        expect(p.locator("#upApply")).to_be_disabled()
+        alias.fill("orders_lookup")
+        p.click("#upApply")
+        expect(p.locator("#toolName")).to_have_text("orders_lookup")
+        expect(p.locator("#params")).to_contain_text("integer")
+        expect(p.locator("#addParamBtn")).to_be_hidden()
+        saved = p.evaluate("JSON.stringify(specification())")
+        self.assertIn("${ENV:ORDERS_KEY}", saved)
+        self.assertNotIn("demo-only", saved)
+        self.assertNotIn("refund", saved)
+        p.click("#cfg-proxy")
+        p.click("#upDiscover")
+        expect(p.locator("#upList input[type=checkbox]").first).to_be_checked()

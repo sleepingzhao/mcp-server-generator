@@ -107,6 +107,7 @@ function renderEditor() {
     http: "HTTP 请求",
     command: "本地命令",
     sql: "数据库查询",
+    proxy: "上游 MCP 服务",
   }[t.handler];
   $("copyCode").hidden = t.handler !== "static";
   renderParams();
@@ -114,7 +115,10 @@ function renderEditor() {
 }
 function renderParams() {
   const root = $("params"),
-    params = state.tools[state.selected].params;
+    tool = state.tools[state.selected],
+    locked = tool.handler === "proxy",
+    params = locked ? proxyParams(tool.config.input_schema) : tool.params;
+  $("addParamBtn").hidden = locked;
   root.innerHTML = params.length
     ? '<div class="columns param"><span>名称</span><span>类型</span><span>描述</span><span>要求</span></div>'
     : '<div class="empty">此工具无需输入参数</div>';
@@ -132,7 +136,10 @@ function renderParams() {
       (p.required ? "必填" : "可选") +
       "</small>" +
       icon("right");
-    b.onclick = () => editParam(i);
+    if (locked) {
+      b.lastElementChild.remove();
+      b.disabled = true;
+    } else b.onclick = () => editParam(i);
     root.append(b);
   });
 }
@@ -299,6 +306,7 @@ function renderConfig(catalog = []) {
     config = tool.config || (tool.config = defaultConfig(tool.handler)),
     root = $("config");
   root.replaceChildren();
+  if (tool.handler === "proxy") return renderProxy(root, tool);
   if (tool.handler === "sql") {
     renderSQL(root, tool, catalog);
     return;
@@ -642,6 +650,7 @@ function editTool(create, copy) {
   $("tn").setCustomValidity("");
   $("td").value = t.description;
   $("handler").value = t.handler;
+  $("handler").disabled = t.handler === "proxy";
   $("removeToolBtn").hidden = create;
   $("metadata").showModal();
   $("tn").select();

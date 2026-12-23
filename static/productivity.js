@@ -104,6 +104,11 @@ $("clearValues").onclick = () => {
 
 const fieldNames = {
   handler: "处理器",
+  upstream: "上游工具",
+  transport: "传输方式",
+  token: "凭据变量",
+  input_schema: "输入结构",
+  output_schema: "输出结构",
   sql: "SQL 查询",
   engine: "数据库类型",
   source: "数据源",

@@ -43,6 +43,7 @@
         我的项目
       </button>
       <button class="nav" data-i="upload" id="importBtn">导入接口</button>
+      <button class="nav" data-i="proxy" id="proxyBtn">接入 MCP</button>
       <button class="nav" data-i="sliders" data-dialog="settings">
         项目设置
       </button>
@@ -183,6 +184,7 @@
         <select id="handler">
           <option value="static">模板响应</option>
           <option value="http">HTTP API</option>
+          <option value="proxy" hidden>上游 MCP 工具</option>
           <option value="sql">数据库查询 · SQL</option>
           <option value="command">本地命令</option>
         </select>
@@ -313,7 +315,8 @@
         <button data-close>关闭</button>
       </div>
       <div class="cluster">
-        <button id="latestDemo" class="link">5.3　数据库查询</button
+        <button id="latestDemo" class="link">5.4　MCP 聚合</button
+        ><button id="sqlDemo">5.3　数据库查询</button
         ><button id="controlsDemo">5.2　交互细节</button
         ><button id="workspaceDemo">5.1　双工作区</button
         ><button id="efficiencyDemo">05　开发效率</button
@@ -326,7 +329,7 @@
         muted
         playsinline
         preload="none"
-        src="/static/demo-05.3.mp4"
+        src="/static/demo-05.4.mp4"
       ></video>
       <div id="chapters" class="cluster"></div>
     </dialog>
@@ -374,6 +377,73 @@
       <p id="warnings"></p>
       <div id="planSummary"></div>
       <div id="choices"></div>
+    </dialog>
+    <dialog id="upstream" data-protect-edits>
+      <div class="card-title">
+        <h2 id="upTitle">接入 MCP 服务</h2>
+        <button data-close>取消</button>
+      </div>
+      <div id="upSettings">
+        <div class="row">
+          <div>
+            <label for="upSource">服务别名</label
+            ><input id="upSource" placeholder="orders" maxlength="32" />
+          </div>
+          <div>
+            <label for="upTransport">传输方式</label
+            ><select id="upTransport">
+              <option value="streamable_http">Streamable HTTP</option>
+              <option value="sse">SSE</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="upURL">服务地址</label
+          ><input
+            id="upURL"
+            placeholder="http://127.0.0.1:8000/mcp"
+            autocomplete="off"
+          />
+        </div>
+        <div id="upAddress" hidden></div>
+        <details id="upAdvanced">
+          <summary>凭据与超时</summary>
+          <div class="row">
+            <div>
+              <label for="upToken">Bearer Token 变量名</label
+              ><input
+                id="upToken"
+                placeholder="可选，如 ORDERS_TOKEN"
+                autocomplete="off"
+              />
+            </div>
+            <div>
+              <label for="upTimeout">超时秒数 · 1–60</label
+              ><input type="number" id="upTimeout" min="1" max="60" />
+            </div>
+          </div>
+          <div id="upValue" hidden></div>
+        </details>
+      </div>
+      <p class="tiny" id="upHint"></p>
+      <div class="bar">
+        <button id="upDiscover" class="primary">读取工具</button
+        ><span id="upNote" role="status"></span>
+      </div>
+      <div id="upPick" hidden>
+        <input
+          id="upSearch"
+          type="search"
+          placeholder="搜索工具或描述"
+          aria-label="搜索工具或描述"
+        />
+        <div id="upList"></div>
+        <div class="actions">
+          <span class="tiny" id="upCount"></span>
+          <div class="spacer"></div>
+          <button class="primary" id="upApply">加入项目</button>
+        </div>
+      </div>
     </dialog>
     <dialog id="database" data-protect-edits>
       <div class="card-title">
@@ -478,13 +548,14 @@
         ><button id="stop">停止并关闭</button>
       </div>
       <p id="runtimeInfo">
-        仅运行模板、HTTP 和只读 SQL 工具，15
+        运行模板、HTTP、只读 SQL 和 MCP 代理，15
         分钟后停止。调用会发送真实请求，请先检查目标和参数。
       </p>
       <iframe title="MCP 调试客户端" id="client" hidden></iframe>
     </dialog>
     <script src="/static/shell.js"></script>
     <script src="/static/sql.js"></script>
+    <script src="/static/proxy.js"></script>
     <script src="/static/app.js"></script>
     <script src="/static/productivity.js"></script>
     <script src="/static/projects.js"></script>

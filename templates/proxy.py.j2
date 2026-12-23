@@ -1,0 +1,44 @@
+{{ proxy_source }}
+import anyio
+from mcp.types import Tool
+
+_ROUTES = {{ routes }}
+_ORIGIN = "mcp-generator.dev/origin"
+_HOPS = "mcp-generator.dev/hops"
+
+
+class AggregateServer(MCPServer):
+    async def list_tools(self):
+        tools = await super().list_tools()
+        for name, cfg in _ROUTES.items():
+            tools.append(Tool(name=name, description=cfg["description"],
+                input_schema=cfg["input_schema"], output_schema=cfg["output_schema"],
+                _meta={_ORIGIN: {"source":cfg["source"], "tool":cfg["upstream"]}}))
+        return tools
+
+    async def call_tool(self, name, arguments, context=None):
+        if name not in _ROUTES:
+            return await super().call_tool(name, arguments, context)
+        cfg = _ROUTES[name]
+        meta = context.request_context.meta if context is not None else {}
+        hops = (meta or {}).get(_HOPS, 0)
+        if type(hops) is not int or not 0 <= hops < 4:
+            raise ToolError("[PROXY] 转发次数过多，请检查是否存在循环代理")
+        try:
+            issue = next(Draft202012Validator(cfg["input_schema"]).iter_errors(arguments), None)
+        except Exception:
+            raise ToolError("[PROXY] 无法校验上游参数，请重新读取工具定义") from None
+        if issue:
+            raise ToolError("[PARAM] " + issue.json_path)
+        url = _format_value(cfg["url"], {})
+        token = _format_value(cfg["token"], {})
+        try:
+            with anyio.fail_after(cfg["timeout"]):
+                async with upstream_session(url, cfg["transport"], token, cfg["timeout"]) as session:
+                    return await session.call_tool(cfg["upstream"], arguments, meta={_HOPS:hops+1})
+        except Exception as exc:
+            reason = upstream_error(exc) or "上游调用失败，请检查传输方式、工具名和参数定义"
+            raise ToolError("[PROXY] " + cfg["source"] + " · " + reason) from None
+
+
+mcp = AggregateServer({{ name }})

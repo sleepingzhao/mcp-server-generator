@@ -67,9 +67,22 @@ def _function(tool: dict[str, Any], index: int) -> str:
 
 
 def _server_source(spec: dict[str, Any]) -> str:
-    functions = "\n\n\n".join(_function(t, i) for i, t in enumerate(spec["tools"]))
+    functions = "\n\n\n".join(
+        _function(t, i) for i, t in enumerate(spec["tools"]) if t["handler"] != "proxy"
+    )
+    routes = {
+        t["name"]: dict(t["config"], description=t["description"])
+        for t in spec["tools"]
+        if t["handler"] == "proxy"
+    }
     return templates.get_template("server.py.j2").render(
         http=spec["transport"] == "streamable-http",
+        routes=repr(routes) if routes else "",
+        proxy_source=Path(__file__)
+        .with_name("proxy_runtime.py")
+        .read_text(encoding="utf-8")
+        if routes
+        else "",
         sql_source=Path(__file__)
         .with_name("sql_runtime.py")
         .read_text(encoding="utf-8")
@@ -133,6 +146,12 @@ stdio 模式可把 mcp-config.json 合并到 MCP Client 配置中，并把 serve
         DRIVERS[t["config"]["engine"]] for t in spec["tools"] if t["handler"] == "sql"
     }
     packages = ["mcp>=2.3,<3", "jsonschema>=4.20,<5", *sorted(drivers - {""})]
+    if any(t["handler"] == "proxy" for t in spec["tools"]):
+        readme += """
+## MCP 聚合
+
+仅公开已选择的工具。服务启动和列工具无需连接上游，每次执行只连接对应的 HTTP 或 SSE 服务，不自动重试。请使用可信上游，并在进程环境设置 .env.example 中的变量。上游变更后需重新读取并导出。工具参数和结果会在本服务与上游之间传输。
+"""
     if drivers:
         readme += """
 ## 数据库查询

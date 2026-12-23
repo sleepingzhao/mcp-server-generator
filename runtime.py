@@ -140,6 +140,17 @@ def install(app):
                 if t["handler"] == "http"
             )
             for tool in spec["tools"]:
+                if tool["handler"] == "proxy":
+                    cfg = tool["config"]
+                    targets.append(
+                        (
+                            tool["name"],
+                            cfg["source"],
+                            cfg["upstream"],
+                            cfg["transport"],
+                            target_url(cfg["url"]),
+                        )
+                    )
                 if tool["handler"] == "sql":
                     cfg = tool["config"]
                     targets.append(

@@ -12,6 +12,7 @@ from flask import Flask, jsonify, request, send_file, send_from_directory
 from generator import SpecError, generate_project
 from importers import parse
 from projects import api
+from proxy_tools import api as proxy_api
 from runtime import install
 from sql_tools import api as sql_api
 from sync_plan import plan_sync
@@ -26,6 +27,7 @@ app.config.update(
 )
 app.register_blueprint(api)
 app.register_blueprint(sql_api)
+app.register_blueprint(proxy_api)
 install(app)
 
 

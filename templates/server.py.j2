@@ -9,7 +9,11 @@ from jsonschema import Draft202012Validator
 from urllib import error, parse, request
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver import MCPServer
+{% if routes %}
+{% include "proxy.py.j2" %}
+{% else %}
 mcp = MCPServer({{ name }})
+{% endif %}
 
 def _check(name, value, schema):
     if value is None:
@@ -144,4 +148,10 @@ def _sql_call(config, values):
 {{ functions }}
 
 if __name__ == "__main__":
+{% if routes %}
+    # Transport INFO logs include full endpoints and negotiated session IDs.
+    import logging
+    for channel in ("httpx2", "mcp.client.streamable_http", "mcp.client.sse"):
+        logging.getLogger(channel).setLevel(logging.WARNING)
+{% endif %}
     mcp.run(transport={{ transport }}{% if http %}, host=os.getenv("MCP_BIND_HOST",{{ host }}), port={{ port }}{% endif %})

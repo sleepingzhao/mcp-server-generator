@@ -6,6 +6,7 @@ import json
 import keyword
 from nested import normalize
 from response_rules import response_options
+from proxy_tools import proxy_options
 from sql_tools import sql_options
 import re
 from dataclasses import dataclass
@@ -96,6 +97,7 @@ def validate_spec(raw: Any) -> dict[str, Any]:
     if len(tools) > 500:
         raise SpecError("单个项目最多支持 500 个 Tools")
     sources = {}
+    upstreams = {}
     seen_tools, clean_tools = set(), []
     for index, tool in enumerate(tools, 1):
         if not isinstance(tool, dict):
@@ -110,7 +112,7 @@ def validate_spec(raw: Any) -> dict[str, Any]:
             tool_name.replace("-", "_").replace(".", "_"), f"Tool {tool_name} 函数名"
         )
         handler = tool.get("handler", "static")
-        if handler not in ("static", "http", "command", "sql"):
+        if handler not in ("static", "http", "command", "sql", "proxy"):
             raise SpecError(f"Tool {tool_name} 的处理器类型无效")
         params = tool.get("params") or []
         if not isinstance(params, list):
@@ -193,6 +195,16 @@ def validate_spec(raw: Any) -> dict[str, Any]:
                 **response_options(config),
                 "timeout": timeout,
             }
+        elif handler == "proxy":
+            if clean_params:
+                raise SpecError("代理参数由上游 Schema 定义")
+            try:
+                config = proxy_options(config)
+            except ValueError as exc:
+                raise SpecError(f"Tool {tool_name} · {exc}") from exc
+            target = tuple(config[k] for k in ("transport", "url", "token"))
+            if upstreams.setdefault(config["source"], target) != target:
+                raise SpecError("同名上游服务必须使用相同的地址、协议和凭据变量")
         elif handler == "sql":
             try:
                 config = sql_options(config, clean_params)

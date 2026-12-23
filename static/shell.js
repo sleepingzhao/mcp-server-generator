@@ -1,5 +1,6 @@
 // Small monochrome symbols shared by the two standalone web apps.
 const symbols = {
+  proxy: "M4 5h5v5H4zM15 14h5v5h-5zM9 7h5q3 0 3 3v4M15 17H9q-3 0-3-3v-4",
   sql: "M4 6a8 3 0 1 0 16 0A8 3 0 1 0 4 6M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0",
   cube: "M12 2 3 7v10l9 5 9-5V7L12 2Zm-9 5 9 5 9-5M12 12v10M7.5 4.5l9 5",
   terminal: "M4 6l6 6-6 6m8 0h8",

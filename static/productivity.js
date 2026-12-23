@@ -13,13 +13,13 @@ function clearOverrides() {
   overrides.clear();
   $("varList").replaceChildren();
 }
-function references() {
+function references(invalid) {
   const vars = new Map();
   for (const t of specification().tools) {
     if (t.handler === "command") continue;
-    for (const [, key] of JSON.stringify(t.config).matchAll(
-      /\$\{ENV:([A-Za-z_]\w*)\}/g,
-    )) {
+    const config = JSON.stringify(t.config);
+    if (invalid && config.includes("${ENV}")) invalid.push(t.name);
+    for (const [, key] of config.matchAll(/\$\{ENV:([A-Za-z_]\w*)\}/g)) {
       if (!vars.has(key)) vars.set(key, new Set());
       vars.get(key).add(t.name);
     }
@@ -40,14 +40,26 @@ function showVariables(profile) {
     b.setAttribute("aria-pressed", String(b.dataset.env === profile));
   const list = $("varList");
   list.replaceChildren();
-  const vars = references();
+  const invalid = [];
+  const vars = references(invalid);
+  if (invalid.length)
+    list.append(
+      node(
+        "p",
+        invalid.join("、") +
+          " 中的 ${ENV} 缺少变量名，请改为 ${ENV:API_BASE} 这样的写法。",
+        "err-text",
+      ),
+    );
+  $("envFallback").textContent = "MCP_" + profile + "_API_BASE";
+  if (!$("variables").open) $("envGuide").open = !vars.size || !!invalid.length;
   if (!overrides.has(profile)) overrides.set(profile, new Map());
   const values = overrides.get(profile);
   for (const [key, tools] of vars) {
-    const label = node("label", null, "varRow"),
+    const row = node("div", null, "varRow"),
+      label = node("label", key),
       input = node("input");
-    input.type = "password";
-    input.autocomplete = "new-password";
+    label.htmlFor = input.id = "env-var-" + key;
     input.maxLength = 16384;
     input.value = values.get(key) || "";
     input.placeholder = "留空读取 MCP_" + profile + "_" + key;
@@ -59,19 +71,22 @@ function showVariables(profile) {
     const names = [...tools].join("、");
     const usage = node("small", names);
     usage.title = names;
-    label.append(node("strong", key), usage, input);
-    list.append(label);
+    row.append(label, usage, secretField(input, key));
+    list.append(row);
   }
-  if (!vars.size)
-    list.append(
-      node(
-        "p",
-        "尚未引用变量。试试在 HTTP 地址填入 ${ENV:API_BASE}/orders，或在 Headers 里使用 Bearer ${ENV:TOKEN}。",
-      ),
-    );
   $("clearValues").hidden = !vars.size;
   if (!$("variables").open) $("variables").showModal();
 }
+$("copyExample").onclick = async () => {
+  const code = $("urlExample");
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    $("copyExample").innerHTML = icon("cases");
+    setTimeout(() => ($("copyExample").innerHTML = icon("copy")), 1400);
+  } catch {
+    window.getSelection().selectAllChildren(code);
+  }
+};
 $("envBtn").onclick = () => showVariables($("env").value);
 $("variables").onclose = () => $("varList").replaceChildren();
 for (const b of $("profiles").children)
@@ -139,12 +154,66 @@ function setupImport() {
   }
   $("importBtn").onclick = $("replaceMode").onclick = () => open(false);
   $("syncMode").onclick = () => open(true);
-  $("file").onchange = async () => {
+  const drop = $("fileDrop");
+  function fileLabel(name = "") {
+    $("fileName").textContent = name || "或拖入 JSON、YAML、TXT 文件";
+    $("fileName").title = name;
+    $("removeFile").hidden = !name;
+    $("chooseLabel").textContent = name ? "更换文件" : "选择文件";
+  }
+  async function readFile(file) {
+    if (!file) return;
     invalidate();
-    if ($("file").files.length)
-      $("source").value = await $("file").files[0].text();
+    const ticket = revision;
+    if (file.size > 4 * 1024 * 1024) {
+      $("warnings").textContent = "文件超过 4 MiB，请选择更小的文件。";
+      return;
+    }
+    try {
+      const text = await file.text();
+      if (revision !== ticket) return;
+      $("source").value = text;
+      fileLabel(file.name);
+      $("source").dispatchEvent(new Event("change", { bubbles: true }));
+    } catch {
+      if (revision === ticket)
+        $("warnings").textContent = "无法读取文件，请重新选择或粘贴内容。";
+    }
+  }
+  $("chooseFile").onclick = () => $("file").click();
+  $("file").onchange = (e) => {
+    const file = e.target.files[0];
+    e.target.value = ""; // Allow picking the same file again after editing it.
+    readFile(file);
   };
-  $("source").oninput = $("base").oninput = invalidate;
+  $("removeFile").onclick = () => {
+    $("source").value = "";
+    fileLabel();
+    invalidate();
+    $("chooseFile").focus();
+  };
+  drop.ondragover = (e) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    drop.classList.add("dragging");
+  };
+  drop.ondragleave = (e) => {
+    if (!drop.contains(e.relatedTarget)) drop.classList.remove("dragging");
+  };
+  drop.ondrop = (e) => {
+    e.preventDefault();
+    drop.classList.remove("dragging");
+    if (e.dataTransfer.files.length !== 1) {
+      $("warnings").textContent = "请一次拖入一个文件。";
+      return;
+    }
+    readFile(e.dataTransfer.files[0]);
+  };
+  $("source").oninput = () => {
+    fileLabel();
+    invalidate();
+  };
+  $("base").oninput = invalidate;
   const update = () => {
     $("apply").disabled = !entries.some(
       (r) => r.box.checked || r.box.indeterminate,
@@ -303,7 +372,8 @@ function setupImport() {
         );
       }
       $("importer").close();
-      $("source").value = $("file").value = "";
+      $("source").value = "";
+      fileLabel();
       invalidate();
       projects();
     },

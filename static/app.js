@@ -282,7 +282,7 @@ function renderConfig() {
   const hint = document.createElement("p");
   hint.className = "tiny";
   hint.innerHTML =
-    "使用 <code>{参数名}</code> 引用输入值，使用 <code>${ENV:变量名}</code> 读取环境变量。";
+    "输入参数用 <code>{参数名}</code>，环境变量用 <code>${ENV:API_BASE}</code>。保留 ENV，替换 API_BASE。";
   root.append(hint);
   if (tool.handler === "static") {
     template(root, config);
@@ -685,9 +685,6 @@ $("exampleBtn").addEventListener(
   },
   true,
 );
-applyTheme(
-  localStorage.getItem("mcp_generator_theme") ||
-    (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"),
-);
+applyTheme(initialTheme);
 toggleHttp();
 loadExample();

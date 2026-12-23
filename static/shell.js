@@ -33,6 +33,9 @@ const symbols = {
   trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
   layers: "m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5",
   save: "M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  eyeOff:
+    "M3 3l18 18M9.8 5.2A12 12 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-3 3.9M6 7a18 18 0 0 0-4 5s3.6 7 10 7c1.9 0 3.4-.5 4.8-1.2M10 10a3 3 0 0 0 4 4",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
 };
 function icon(key) {
@@ -115,14 +118,9 @@ handleSize();
 
 // Both standalone apps use the same keyboard and pointer interactions.
 function installFinder(items) {
-  const trigger = document.createElement("button");
-  trigger.className = "nav finder-trigger";
-  trigger.innerHTML =
-    icon("search") +
-    "快速查找<kbd>" +
-    (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl ") +
-    "K</kbd>";
-  document.querySelector(".brand").after(trigger);
+  const trigger = document.querySelector(".finder-trigger");
+  if (/Mac|iPhone|iPad/.test(navigator.platform))
+    trigger.querySelector("kbd").textContent = "⌘K";
   const dialog = document.createElement("dialog");
   dialog.className = "finder";
   dialog.setAttribute("aria-label", "快速查找");
@@ -196,3 +194,97 @@ function installFinder(items) {
     else if (!document.querySelector("dialog[open]")) trigger.click();
   });
 }
+
+// A backdrop click must start and finish outside the same dialog. Dragging
+// across its edge, scrolling or dismissing a picker must not discard input.
+const editedDialogs = new WeakSet();
+function markEdited(event) {
+  const dialog = event.target.closest("dialog[data-protect-edits]");
+  if (dialog) editedDialogs.add(dialog);
+}
+document.addEventListener("input", markEdited);
+document.addEventListener("change", markEdited);
+document.addEventListener("close", (e) => editedDialogs.delete(e.target), true);
+function backdrop(event) {
+  const d = event.target;
+  if (!(d instanceof HTMLDialogElement) || !d.open || event.button !== 0)
+    return null;
+  const rect = d.getBoundingClientRect();
+  return event.clientX < rect.left ||
+    event.clientX >= rect.right ||
+    event.clientY < rect.top ||
+    event.clientY >= rect.bottom
+    ? d
+    : null;
+}
+let pressedBackdrop;
+document.addEventListener("pointerdown", (e) => {
+  const d = backdrop(e);
+  pressedBackdrop = null;
+  if (
+    d &&
+    CSS.supports("selector(select:open)") &&
+    d.querySelector("select:open")
+  )
+    return;
+  pressedBackdrop = d;
+});
+document.addEventListener("pointercancel", () => (pressedBackdrop = null));
+document.addEventListener("click", (e) => {
+  const d = pressedBackdrop;
+  pressedBackdrop = null;
+  if (!d || d !== backdrop(e) || d.hasAttribute("data-explicit-close")) return;
+  if (
+    editedDialogs.has(d) ||
+    d.matches('[aria-busy="true"]') ||
+    d.querySelector('[aria-busy="true"]')
+  )
+    return;
+  if (d.requestClose) d.requestClose();
+  else d.close();
+});
+
+// Reveal only the value typed into this input. Never request a host secret.
+function secretField(input, key) {
+  const wrap = document.createElement("div");
+  wrap.className = "secretField";
+  input.type = "password";
+  input.autocomplete = "new-password";
+  input.spellcheck = false;
+  input.setAttribute("autocapitalize", "off");
+  input.setAttribute("autocorrect", "off");
+  const toggle = document.createElement("button");
+  toggle.className = "icon";
+  toggle.type = "button";
+  toggle.setAttribute("aria-controls", input.id);
+  function reveal(visible) {
+    input.type = visible ? "text" : "password";
+    toggle.title = (visible ? "隐藏 " : "显示 ") + key;
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.innerHTML = icon(visible ? "eyeOff" : "eye");
+  }
+  function update() {
+    toggle.disabled = !input.value;
+    if (toggle.disabled && input.type === "text") reveal(false);
+  }
+  toggle.onclick = () => reveal(input.type === "password");
+  input.addEventListener("mask-value", () => reveal(false));
+  input.addEventListener("input", update);
+  reveal(false);
+  update();
+  wrap.append(input, toggle);
+  return wrap;
+}
+
+function maskTemporaryValues() {
+  document
+    .querySelectorAll('.secretField input[type="text"]')
+    .forEach((input) => {
+      input.dispatchEvent(new Event("mask-value"));
+    });
+}
+window.addEventListener("blur", maskTemporaryValues);
+window.addEventListener("pagehide", maskTemporaryValues);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) maskTemporaryValues();
+});

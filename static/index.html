@@ -4,6 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>MCP Generator</title>
+    <script>
+      // Resolve the palette before the first stylesheet can paint.
+      const initialTheme =
+        (window !== parent && parent.document.documentElement.dataset.theme) ||
+        localStorage.getItem("mcp_generator_theme") ||
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = initialTheme;
+    </script>
     <link rel="stylesheet" href="/static/shell.css" />
     <link rel="stylesheet" href="/static/style.css" />
   </head>
@@ -24,6 +32,9 @@
           onclick="dismissRail()"
         ></button>
       </div>
+      <button class="nav finder-trigger" data-i="search">
+        快速查找<kbd>Ctrl K</kbd>
+      </button>
       <button class="nav" data-i="terminal" id="openClient">
         MCP Client<span id="clientCount" hidden></span>
       </button>
@@ -152,7 +163,7 @@
       </section>
     </main>
     <div role="status" id="status" hidden></div>
-    <dialog id="metadata">
+    <dialog id="metadata" data-protect-edits>
       <form id="toolForm">
         <div class="card-title">
           <h2 id="metaTitle">编辑工具</h2>
@@ -188,7 +199,7 @@
         </div>
       </form>
     </dialog>
-    <dialog id="parameter">
+    <dialog id="parameter" data-protect-edits>
       <form id="paramForm">
         <div class="card-title">
           <h2 id="paramTitle">编辑参数</h2>
@@ -231,7 +242,7 @@
         </div>
       </form>
     </dialog>
-    <dialog id="settings">
+    <dialog id="settings" data-protect-edits>
       <div class="card-title">
         <h2>项目设置</h2>
         <button data-close>完成</button>
@@ -301,7 +312,8 @@
         <button data-close>关闭</button>
       </div>
       <div class="cluster">
-        <button id="latestDemo" class="link">5.1　双工作区</button
+        <button id="latestDemo" class="link">5.2　交互细节</button
+        ><button id="workspaceDemo">5.1　双工作区</button
         ><button id="efficiencyDemo">05　开发效率</button
         ><button id="debugDemo">04　调试工作台</button
         ><button id="uiDemo">03　界面改版</button
@@ -312,11 +324,11 @@
         muted
         playsinline
         preload="none"
-        src="/static/demo-05.1.mp4"
+        src="/static/demo-05.2.mp4"
       ></video>
       <div id="chapters" class="cluster"></div>
     </dialog>
-    <dialog id="importer">
+    <dialog id="importer" data-protect-edits>
       <div class="card-title">
         <h2>从接口定义导入</h2>
         <button onclick="this.closest('dialog').close()">关闭</button>
@@ -326,11 +338,26 @@
         ><button id="syncMode" aria-pressed="false">增量同步</button>
       </div>
       <p>支持 OpenAPI 3.x、Swagger 2.0、Postman、cURL 及 server-spec.json</p>
-      <input type="file" id="file" accept=".json,.yaml,.yml,.txt" />
+      <div id="fileDrop">
+        <input type="file" id="file" accept=".json,.yaml,.yml,.txt" hidden />
+        <button id="chooseFile" class="link" data-i="upload">
+          <span id="chooseLabel">选择文件</span>
+        </button>
+        <span id="fileName" role="status">或拖入 JSON、YAML、TXT 文件</span>
+        <button
+          id="removeFile"
+          class="icon"
+          data-i="close"
+          title="移除文件"
+          aria-label="移除文件"
+          hidden
+        ></button>
+      </div>
       <div class="field">
         <textarea
           rows="8"
           id="source"
+          aria-label="接口定义"
           placeholder="粘贴 JSON、YAML 或 cURL 命令"
         ></textarea>
       </div>
@@ -356,14 +383,37 @@
         ><button data-env="PROD">生产</button>
       </div>
       <p class="tiny">
-        自动识别配置中的
-        <code>${ENV:变量名}</code
-        >。临时值仅用于当前页面调试，留空时读取生成器进程环境。
+        <code>ENV</code>
+        是固定标记，只需替换冒号后的变量名。切换环境后，重新启动调试即可生效。
       </p>
       <div id="varList"></div>
+      <details id="envGuide">
+        <summary>如何填写环境变量？</summary>
+        <p>在 HTTP 地址中引用变量</p>
+        <div class="envExample">
+          <code id="urlExample">${ENV:API_BASE}/orders</code>
+          <button
+            class="icon"
+            data-i="copy"
+            aria-label="复制地址示例"
+            title="复制地址示例"
+            id="copyExample"
+          ></button>
+        </div>
+        <p>
+          回到这里，给 <code>API_BASE</code> 填入
+          <code>https://api.example.com</code>，无需加引号。
+        </p>
+        <p>
+          留空时从生成器进程读取
+          <code id="envFallback"></code>。导出后独立运行时读取
+          <code>API_BASE</code>。
+        </p>
+      </details>
+      <p class="tiny">仅可查看手动填写的值。临时值按环境分开，不随项目导出。</p>
       <div class="actions"><button id="clearValues">清空本环境</button></div>
     </dialog>
-    <dialog id="clientWorkspace" aria-label="MCP Client">
+    <dialog id="clientWorkspace" data-explicit-close aria-label="MCP Client">
       <iframe title="完整 MCP Client" id="suiteClient"></iframe>
     </dialog>
     <dialog id="clientHelp">
@@ -380,7 +430,7 @@
     <dialog id="runtime">
       <div class="card-title">
         <h2>临时服务 · stdio</h2>
-        <select id="env" style="width: auto">
+        <select id="env" aria-label="调试环境" style="width: auto">
           <option value="DEV">开发</option>
           <option value="TEST">测试</option>
           <option value="PROD">生产</option>

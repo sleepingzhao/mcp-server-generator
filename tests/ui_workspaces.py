@@ -1,0 +1,106 @@
+"""Opt-in browser regression checks. See README for Playwright setup."""
+
+import shutil
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from playwright.sync_api import expect, sync_playwright
+from werkzeug.serving import make_server
+
+from app import app
+
+
+class Workspaces(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        config = patch.dict(app.config, DATABASE=root / "test.db", CLIENT_DATA_DIR=root)
+        config.start()
+        cls.addClassCleanup(config.stop)
+        server = make_server("127.0.0.1", 0, app, threaded=True)
+        cls.addClassCleanup(server.server_close)
+        cls.addClassCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        cls.origin = f"http://127.0.0.1:{server.server_port}"
+        pw = sync_playwright().start()
+        cls.addClassCleanup(pw.stop)
+        cls.browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        cls.addClassCleanup(cls.browser.close)
+
+    def setUp(self):
+        self.page = self.browser.new_page(base_url=self.origin)
+        self.addCleanup(self.page.close)
+        self.page.set_default_timeout(5000)
+
+    def test_import_and_variables(self):
+        p = self.page
+        p.goto("/")
+        p.click("#importBtn")
+        p.mouse.click(15, 150)
+        expect(p.locator("#importer")).to_be_hidden()
+        p.click("#importBtn")
+        p.set_input_files(
+            "#file",
+            {
+                "name": "demo.txt",
+                "mimeType": "text/plain",
+                "buffer": b"curl https://example.com/",
+            },
+        )
+        expect(p.locator("#fileName")).to_have_text("demo.txt")
+        p.mouse.click(15, 150)
+        expect(p.locator("#importer")).to_be_visible()
+        p.click("#removeFile")
+        expect(p.locator("#source")).to_have_value("")
+        p.keyboard.press("Escape")
+        p.fill(".template textarea", '{"a":"${ENV:URL}","b":"${ENV:TOKEN}"}')
+        p.click("#envBtn")
+        p.click('[data-env="TEST"]')
+        url = p.locator("#env-var-URL")
+        token = p.locator("#env-var-TOKEN")
+        expect(p.get_by_role("button", name="显示 URL")).to_be_disabled()
+        url.fill("https://example.com")
+        token.fill("example-only")
+        p.get_by_role("button", name="显示 URL").click()
+        expect(url).to_have_attribute("type", "text")
+        expect(token).to_have_attribute("type", "password")
+        p.click('[data-env="DEV"]')
+        expect(url).to_have_value("")
+        p.click('[data-env="TEST"]')
+        expect(url).to_have_value("https://example.com")
+        expect(url).to_have_attribute("type", "password")
+        p.get_by_role("button", name="显示 URL").click()
+        p.mouse.click(15, 150)
+        p.click("#envBtn")
+        expect(url).to_have_attribute("type", "password")
+
+    def test_client_empty_state_and_headers(self):
+        p = self.page
+        p.goto("/client/")
+        p.click("#btnTheme")
+        p.reload()
+        expect(p.locator(".welcome")).to_be_visible()
+        expect(p.locator("#disconnect")).to_be_hidden()
+        p.get_by_text("协议日志", exact=True).first.click()
+        expect(p.locator("#rows")).to_contain_text("暂无协议日志")
+        log = p.locator("#rows pre").element_handle()
+        p.get_by_role("button", name="刷新", exact=True).click()
+        self.assertTrue(log.evaluate("el => el.isConnected"))
+        p.mouse.click(15, 150)
+        p.click(".welcome .primary")
+        p.select_option("#mode", "http")
+        p.click("#httpFields summary")
+        p.fill("#headers", "Authorization: Bearer ${ENV:TOKEN}")
+        token = p.locator("#header-var-TOKEN")
+        token.fill("example-only")
+        p.get_by_role("button", name="显示 TOKEN").click()
+        expect(token).to_have_attribute("type", "text")
+        p.evaluate("window.dispatchEvent(new Event('blur'))")
+        expect(token).to_have_attribute("type", "password")
+        p.mouse.click(15, 150)
+        expect(p.locator("#connection")).to_be_visible()

@@ -701,3 +701,131 @@ dialog.finder {
   background: var(--selection);
   color: var(--blue);
 }
+
+/* Reserve the same inline space before the SVG sprite is hydrated. */
+[data-i]:empty:not(.mark, .icon)::before,
+.nav[data-i]:not(:has(.ico))::before,
+.welcome [data-i]:not(:has(.ico))::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* Keep the real select for keyboard, touch, validation and form submission. */
+select {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237f8794' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  appearance: none;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 38px;
+  text-overflow: ellipsis;
+}
+select:enabled:hover {
+  background-color: var(--hover);
+}
+select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    align-items: center;
+    gap: 10px;
+    padding-right: 12px;
+    background-image: none;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  select::picker-icon {
+    content: "";
+    width: 16px;
+    height: 16px;
+    flex: none;
+    margin-left: auto;
+    background: currentColor;
+    mask: var(--chevron) center / contain no-repeat;
+    color: var(--second);
+    transition: transform 0.14s ease;
+  }
+  select:open::picker-icon {
+    color: var(--blue);
+    transform: rotate(180deg);
+  }
+  select:open {
+    outline: 3px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+  select::picker(select) {
+    margin-block: 5px;
+    padding: 5px;
+    max-height: min(340px, 48dvh);
+    max-width: calc(100vw - 24px);
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-radius: 9px;
+    padding: 9px 11px;
+    font: inherit;
+    color: var(--ink);
+    background: transparent;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    cursor: pointer;
+  }
+  select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--blue);
+    font-weight: 650;
+  }
+  select option:checked {
+    color: var(--blue);
+    background: var(--selection);
+  }
+  select option:hover,
+  select option:focus-visible {
+    outline: none;
+    background: var(--accent);
+    color: white;
+  }
+  select option:is(:hover, :focus-visible)::checkmark {
+    color: currentColor;
+  }
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+.secretField {
+  position: relative;
+  min-width: 0;
+}
+.secretField input:not([type="checkbox"]) {
+  padding-right: 46px;
+}
+.secretField .icon {
+  position: absolute;
+  top: calc(50% - 16px);
+  right: 6px;
+}
+.secretField input[type="text"] + .icon {
+  color: var(--blue);
+}

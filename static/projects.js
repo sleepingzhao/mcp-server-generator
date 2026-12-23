@@ -260,6 +260,7 @@ $("runtime").oncancel = (e) => {
 action(
   "start",
   async () => {
+    $("runtime").setAttribute("data-explicit-close", "");
     $("stop").disabled = true;
     $("runtimeInfo").textContent = "正在连接…";
     try {
@@ -290,6 +291,7 @@ action(
         " · 仅模板与 HTTP · 15 分钟后停止 · 调用会发送真实请求";
     } finally {
       $("client").inert = false;
+      $("runtime").toggleAttribute("data-explicit-close", !$("client").hidden);
       $("env").disabled = false;
       $("stop").disabled = false;
     }
@@ -307,6 +309,7 @@ action(
       $("start").textContent = "启动并连接";
       $("client").hidden = true;
       $("client").src = "about:blank";
+      $("runtime").removeAttribute("data-explicit-close");
       $("runtime").close();
     } finally {
       $("start").disabled = false;
@@ -341,8 +344,18 @@ try {
 projects().catch((e) => setStatus(e.message, true));
 const movie = $("replay").querySelector("video");
 const editions = {
-  5.1: [
+  5.2: [
     "latestDemo",
+    [
+      [0, "刷新与主题"],
+      [8, "下拉菜单"],
+      [16, "文件导入"],
+      [26, "环境变量"],
+      [32, "单独显示值"],
+    ],
+  ],
+  5.1: [
+    "workspaceDemo",
     [
       [0, "打开 Client"],
       [12, "切换工作区"],
@@ -406,6 +419,6 @@ for (const [version, [id]] of Object.entries(editions))
   $(id).onclick = () => playEdition(Number(version));
 $("replayBtn").onclick = () => {
   $("replay").showModal();
-  playEdition(5.1);
+  playEdition(5.2);
 };
 $("replay").onclose = () => movie.pause();

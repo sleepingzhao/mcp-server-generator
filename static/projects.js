@@ -233,7 +233,7 @@ window.addEventListener("message", (e) => {
     $("envBtn").click();
     return;
   }
-  const field = ["headers", "response_path"].includes(e.data.field)
+  const field = ["headers", "response_path", "sql"].includes(e.data.field)
     ? e.data.field
     : "url";
   const input =
@@ -288,7 +288,7 @@ action(
       $("client").hidden = false;
       $("runtimeInfo").textContent =
         $("env").value +
-        " · 仅模板与 HTTP · 15 分钟后停止 · 调用会发送真实请求";
+        " · 模板、HTTP 和只读 SQL · 15 分钟后停止 · 调用会发送真实请求";
     } finally {
       $("client").inert = false;
       $("runtime").toggleAttribute("data-explicit-close", !$("client").hidden);
@@ -344,8 +344,18 @@ try {
 projects().catch((e) => setStatus(e.message, true));
 const movie = $("replay").querySelector("video");
 const editions = {
-  5.2: [
+  5.3: [
     "latestDemo",
+    [
+      [0, "新增处理器"],
+      [4, "连接与查表"],
+      [10, "参数与脱敏"],
+      [17, "查询与导出"],
+      [31, "项目依赖"],
+    ],
+  ],
+  5.2: [
+    "controlsDemo",
     [
       [0, "刷新与主题"],
       [8, "下拉菜单"],
@@ -419,6 +429,6 @@ for (const [version, [id]] of Object.entries(editions))
   $(id).onclick = () => playEdition(Number(version));
 $("replayBtn").onclick = () => {
   $("replay").showModal();
-  playEdition(5.2);
+  playEdition(5.3);
 };
 $("replay").onclose = () => movie.pause();

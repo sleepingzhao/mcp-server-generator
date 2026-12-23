@@ -4,3 +4,6 @@ PyYAML>=6,<7
 Jinja2>=3.1,<4
 mcp>=2.3,<3
 jsonschema>=4.20,<5
+sqlglot>=29,<30
+psycopg[binary]>=3.2,<4
+PyMySQL[rsa]>=1.1.2,<2

@@ -6,6 +6,7 @@ import json
 import keyword
 from nested import normalize
 from response_rules import response_options
+from sql_tools import sql_options
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -94,6 +95,7 @@ def validate_spec(raw: Any) -> dict[str, Any]:
         raise SpecError("至少需要定义一个 Tool")
     if len(tools) > 500:
         raise SpecError("单个项目最多支持 500 个 Tools")
+    sources = {}
     seen_tools, clean_tools = set(), []
     for index, tool in enumerate(tools, 1):
         if not isinstance(tool, dict):
@@ -108,7 +110,7 @@ def validate_spec(raw: Any) -> dict[str, Any]:
             tool_name.replace("-", "_").replace(".", "_"), f"Tool {tool_name} 函数名"
         )
         handler = tool.get("handler", "static")
-        if handler not in ("static", "http", "command"):
+        if handler not in ("static", "http", "command", "sql"):
             raise SpecError(f"Tool {tool_name} 的处理器类型无效")
         params = tool.get("params") or []
         if not isinstance(params, list):
@@ -191,6 +193,16 @@ def validate_spec(raw: Any) -> dict[str, Any]:
                 **response_options(config),
                 "timeout": timeout,
             }
+        elif handler == "sql":
+            try:
+                config = sql_options(config, clean_params)
+            except ValueError as exc:
+                raise SpecError(f"Tool {tool_name} · {exc}") from exc
+            if (
+                sources.setdefault(config["source"], config["engine"])
+                != config["engine"]
+            ):
+                raise SpecError("同名数据源必须使用相同的数据库类型")
         elif handler == "command":
             executable = str(config.get("executable") or "").strip()
             if not executable:
@@ -235,6 +247,15 @@ def validate_spec(raw: Any) -> dict[str, Any]:
                 "config": config,
             }
         )
+    if sources:
+        for tool in clean_tools:
+            if tool["handler"] == "sql":
+                continue
+            refs = re.findall(r"\$\{ENV:([A-Za-z_]\w*)\}", json.dumps(tool["config"]))
+            if sources.keys() & set(refs):
+                raise SpecError(
+                    "请使用独立的数据源变量，避免在其他处理器中暴露连接地址"
+                )
     return {
         "name": name,
         "slug": slug,

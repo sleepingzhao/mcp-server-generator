@@ -26,6 +26,10 @@ def _summary(tool, field):
     key = field.split(".")[1]
     value = tool["config"][key]
     if key in {
+        "source",
+        "engine",
+        "limit",
+        "mask",
         "method",
         "timeout",
         "params_mode",

@@ -139,6 +139,18 @@ def install(app):
                 for t in spec["tools"]
                 if t["handler"] == "http"
             )
+            for tool in spec["tools"]:
+                if tool["handler"] == "sql":
+                    cfg = tool["config"]
+                    targets.append(
+                        (
+                            tool["name"],
+                            cfg["engine"],
+                            cfg["source"],
+                            env.get("MCP_VALUE_" + cfg["source"]),
+                            cfg["sql"],
+                        )
+                    )
             run_async(
                 change(project, env, [spec["name"], spec["package"], profile, targets])
             )

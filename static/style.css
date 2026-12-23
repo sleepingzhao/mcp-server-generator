@@ -540,3 +540,47 @@ iframe {
     font-size: 12px;
   }
 }
+.tool.sql .ico {
+  color: var(--blue);
+}
+.dbBar select {
+  flex: 1;
+  min-width: 110px;
+}
+#dbMessage {
+  color: var(--blue);
+  font-size: 13px;
+}
+#dbHint,
+#catalog {
+  overflow-wrap: anywhere;
+}
+#catalog {
+  max-height: 32vh;
+  overflow: auto;
+}
+#catalog details {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+#catalog summary {
+  color: var(--ink);
+  font-weight: 550;
+}
+.dbColumn {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  gap: 12px;
+  font-size: 13px;
+}
+#config .dbBar {
+  gap: 12px;
+}
+#config .dbBar .tiny {
+  flex: 1;
+  min-width: 150px;
+}
+#config details .row {
+  margin-top: 14px;
+}

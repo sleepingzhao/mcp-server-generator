@@ -6,6 +6,7 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from response_rules import parse_path
+from sql_tools import DRIVERS, compile_select
 from validator import TYPE_MAP, GeneratedProject, validate_spec
 from validator import SpecError as SpecError
 
@@ -13,7 +14,12 @@ templates = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
     undefined=StrictUndefined,
 )
-HANDLERS = {"static": "_static_call", "http": "_http_call", "command": "_command_call"}
+HANDLERS = {
+    "static": "_static_call",
+    "http": "_http_call",
+    "command": "_command_call",
+    "sql": "_sql_call",
+}
 
 
 def _function(tool: dict[str, Any], index: int) -> str:
@@ -49,6 +55,13 @@ def _function(tool: dict[str, Any], index: int) -> str:
     config = tool["config"]
     if tool["handler"] == "http":
         config = {**config, "response_keys": parse_path(config["response_path"])}
+    if tool["handler"] == "sql":
+        statement, _ = compile_select(config)
+        config = {
+            **config,
+            "sql": statement,
+            "address": "${ENV:" + config["source"] + "}",
+        }
     lines.append(f"    return {call}({config!r}, values)")
     return "\n".join(lines)
 
@@ -57,6 +70,11 @@ def _server_source(spec: dict[str, Any]) -> str:
     functions = "\n\n\n".join(_function(t, i) for i, t in enumerate(spec["tools"]))
     return templates.get_template("server.py.j2").render(
         http=spec["transport"] == "streamable-http",
+        sql_source=Path(__file__)
+        .with_name("sql_runtime.py")
+        .read_text(encoding="utf-8")
+        if any(t["handler"] == "sql" for t in spec["tools"])
+        else "",
         functions=functions,
         name=repr(spec["name"]),
         host=repr(spec["host"]),
@@ -111,9 +129,19 @@ stdio 模式可把 mcp-config.json 合并到 MCP Client 配置中，并把 serve
     public_spec = json.loads(json.dumps(spec))
     for tool in public_spec["tools"]:
         tool.pop("function_name", None)
+    drivers = {
+        DRIVERS[t["config"]["engine"]] for t in spec["tools"] if t["handler"] == "sql"
+    }
+    packages = ["mcp>=2.3,<3", "jsonschema>=4.20,<5", *sorted(drivers - {""})]
+    if drivers:
+        readme += """
+## 数据库查询
+
+使用只读账号，运行前设置 .env.example 列出的环境变量。SQLite 填现有文件的绝对路径，容器内请挂载只读文件。网络数据库填 postgresql://user:password@host:5432/db 或 mysql://user:password@host:3306/db，账号和密码中的特殊字符需 URL 编码。仅连接可信数据库，只运行已审查的查询。结果 rows 已按工具配置脱敏，truncated 表示达到返回上限且还有更多行。
+"""
     files = {
         "server.py": source,
-        "requirements.txt": "mcp>=2.3,<3\njsonschema>=4.20,<5\n",
+        "requirements.txt": "\n".join(packages) + "\n",
         "README.md": readme,
         "mcp-config.json": json.dumps(config, ensure_ascii=False, indent=2) + "\n",
         "server-spec.json": json.dumps(public_spec, ensure_ascii=False, indent=2)
@@ -137,7 +165,7 @@ stdio 模式可把 mcp-config.json 合并到 MCP Client 配置中，并把 serve
     keys = sorted(set(re.findall(r"\$\{ENV:([A-Za-z_]\w*)\}", source)))
     files[".env.example"] = "".join(k + "=\n" for k in keys)
     files["pyproject.toml"] = (
-        f'[project]\nname = "{spec["slug"]}"\nversion = "0.1.0"\nrequires-python = ">=3.10"\ndependencies = ["mcp>=2.3,<3", "jsonschema>=4.20,<5"]\n'
+        f'[project]\nname = "{spec["slug"]}"\nversion = "0.1.0"\nrequires-python = ">=3.10"\ndependencies = {json.dumps(packages)}\n'
     )
     files["Dockerfile"] = (
         'FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN --mount=type=bind,target=/build if [ -d /build/wheels ]; then pip install --no-cache-dir --no-index --find-links=/build/wheels -r requirements.txt; else pip install --no-cache-dir -r requirements.txt; fi\nCOPY --chown=65534:65534 server.py .\nUSER 65534\nCMD ["python","server.py"]\n'

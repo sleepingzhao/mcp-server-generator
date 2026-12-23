@@ -13,6 +13,7 @@ from generator import SpecError, generate_project
 from importers import parse
 from projects import api
 from runtime import install
+from sql_tools import api as sql_api
 from sync_plan import plan_sync
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -24,6 +25,7 @@ app.config.update(
     DATABASE=os.path.join(BASE_DIR, "projects.sqlite3"),
 )
 app.register_blueprint(api)
+app.register_blueprint(sql_api)
 install(app)
 
 

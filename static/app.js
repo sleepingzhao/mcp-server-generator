@@ -10,6 +10,17 @@ const escapeHtml = (value) =>
       ],
   );
 function defaultConfig(handler) {
+  if (handler === "sql") {
+    const existing = state.tools.find((t) => t.handler === "sql")?.config;
+    return {
+      engine: existing?.engine || "sqlite",
+      source: existing?.source || "MAIN_DB",
+      sql: "SELECT 1 AS ok",
+      limit: 100,
+      timeout: 10,
+      mask: "",
+    };
+  }
   if (handler === "http")
     return {
       method: "GET",
@@ -95,6 +106,7 @@ function renderEditor() {
     static: "响应模板",
     http: "HTTP 请求",
     command: "本地命令",
+    sql: "数据库查询",
   }[t.handler];
   $("copyCode").hidden = t.handler !== "static";
   renderParams();
@@ -175,7 +187,7 @@ function editParam(index) {
   $("parameter").showModal();
   $("paramName").focus();
 }
-function template(root, cfg) {
+function template(root, cfg, sql = false) {
   const editor = document.createElement("div");
   editor.className = "template";
   editor.innerHTML =
@@ -183,15 +195,22 @@ function template(root, cfg) {
   const input = editor.lastChild,
     mirror = editor.firstChild,
     lines = editor.children[1];
-  input.value =
-    cfg.responseText ?? JSON.stringify(cfg.response, null, 2) ?? "{}";
+  if (sql) {
+    input.id = "cfg-sql";
+    input.setAttribute("aria-label", "SQL 查询");
+    input.rows = 6;
+  }
+  input.value = sql
+    ? cfg.sql
+    : (cfg.responseText ?? JSON.stringify(cfg.response, null, 2) ?? "{}");
   function sync() {
     mirror.scrollTop = input.scrollTop;
     mirror.scrollLeft = input.scrollLeft;
     lines.scrollTop = input.scrollTop;
   }
   function paint() {
-    mirror.innerHTML = tintJSON(input.value) + "\n";
+    mirror.innerHTML =
+      (sql ? tintSQL(input.value) : tintJSON(input.value)) + "\n";
     lines.textContent =
       input.value
         .split("\n")
@@ -201,7 +220,8 @@ function template(root, cfg) {
   }
   paint();
   input.oninput = () => {
-    cfg.responseText = input.value;
+    if (sql) cfg.sql = input.value;
+    else cfg.responseText = input.value;
     paint();
   };
   input.onscroll = sync;
@@ -274,11 +294,15 @@ function addSelectField(root, label, key, options, value) {
   field.append(lab, select);
   root.appendChild(field);
 }
-function renderConfig() {
+function renderConfig(catalog = []) {
   const tool = state.tools[state.selected],
     config = tool.config || (tool.config = defaultConfig(tool.handler)),
     root = $("config");
   root.replaceChildren();
+  if (tool.handler === "sql") {
+    renderSQL(root, tool, catalog);
+    return;
+  }
   const hint = document.createElement("p");
   hint.className = "tiny";
   hint.innerHTML =
@@ -658,8 +682,8 @@ $("toolForm").onsubmit = (e) => {
   }
   if (t.handler !== $("handler").value) {
     if (!adding && !confirm("更换处理器会重置当前处理器配置，继续吗？")) return;
+    t.config = defaultConfig($("handler").value);
     t.handler = $("handler").value;
-    t.config = defaultConfig(t.handler);
   }
   if (t.name !== name) delete t.function_name;
   t.name = name;

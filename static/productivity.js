@@ -17,6 +17,12 @@ function references(invalid) {
   const vars = new Map();
   for (const t of specification().tools) {
     if (t.handler === "command") continue;
+    if (t.handler === "sql") {
+      const key = t.config.source;
+      if (!vars.has(key)) vars.set(key, new Set());
+      vars.get(key).add(t.name);
+      continue;
+    }
     const config = JSON.stringify(t.config);
     if (invalid && config.includes("${ENV}")) invalid.push(t.name);
     for (const [, key] of config.matchAll(/\$\{ENV:([A-Za-z_]\w*)\}/g)) {
@@ -98,6 +104,11 @@ $("clearValues").onclick = () => {
 
 const fieldNames = {
   handler: "处理器",
+  sql: "SQL 查询",
+  engine: "数据库类型",
+  source: "数据源",
+  mask: "脱敏字段",
+  limit: "最大行数",
   params: "输入参数",
   description: "描述",
   responses: "响应定义",

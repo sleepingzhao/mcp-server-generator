@@ -129,6 +129,18 @@ def _command_call(config: dict[str, Any], values: dict[str, Any]) -> dict[str, A
     if result.returncode not in config.get("allowed_exit_codes", [0]): raise RuntimeError(f"Command exited with {result.returncode}: {result.stderr.strip()}")
     return payload
 
+{% if sql_source %}
+{{ sql_source }}
+
+def _sql_call(config, values):
+    address = _format_value(config["address"], {})
+    try:
+        return query_rows(config["engine"], address, config["sql"], values,
+                          config["limit"], config["timeout"], config["mask"].split(",") if config["mask"] else [])
+    except SQLFailure as exc:
+        raise ToolError("[SQL] " + str(exc)) from None
+{% endif %}
+
 {{ functions }}
 
 if __name__ == "__main__":

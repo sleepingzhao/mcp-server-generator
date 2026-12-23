@@ -183,6 +183,7 @@
         <select id="handler">
           <option value="static">模板响应</option>
           <option value="http">HTTP API</option>
+          <option value="sql">数据库查询 · SQL</option>
           <option value="command">本地命令</option>
         </select>
         <div class="actions">
@@ -312,7 +313,8 @@
         <button data-close>关闭</button>
       </div>
       <div class="cluster">
-        <button id="latestDemo" class="link">5.2　交互细节</button
+        <button id="latestDemo" class="link">5.3　数据库查询</button
+        ><button id="controlsDemo">5.2　交互细节</button
         ><button id="workspaceDemo">5.1　双工作区</button
         ><button id="efficiencyDemo">05　开发效率</button
         ><button id="debugDemo">04　调试工作台</button
@@ -324,7 +326,7 @@
         muted
         playsinline
         preload="none"
-        src="/static/demo-05.2.mp4"
+        src="/static/demo-05.3.mp4"
       ></video>
       <div id="chapters" class="cluster"></div>
     </dialog>
@@ -372,6 +374,43 @@
       <p id="warnings"></p>
       <div id="planSummary"></div>
       <div id="choices"></div>
+    </dialog>
+    <dialog id="database" data-protect-edits>
+      <div class="card-title">
+        <h2>配置数据源</h2>
+        <button data-close>取消</button>
+      </div>
+      <div class="row">
+        <div>
+          <label for="dbEngine">数据库类型</label
+          ><select id="dbEngine">
+            <option value="sqlite">SQLite</option>
+            <option value="postgresql">PostgreSQL</option>
+            <option value="mysql">MySQL 8</option>
+          </select>
+        </div>
+        <div>
+          <label for="dbName">数据源名 · 环境变量</label
+          ><input
+            id="dbName"
+            maxlength="64"
+            placeholder="ORDERS_DB"
+            autocomplete="off"
+          />
+        </div>
+      </div>
+      <div class="field">
+        <label for="dbValue" id="dbLabel"></label>
+        <div id="dbInput"></div>
+      </div>
+      <p class="tiny" id="dbHint"></p>
+      <div class="actions">
+        <button id="dbCheck" class="link" data-i="signal">测试并查看表</button>
+        <div class="spacer"></div>
+        <button id="dbApply" class="primary">使用数据源</button>
+      </div>
+      <p id="dbMessage" role="status"></p>
+      <div id="catalog"></div>
     </dialog>
     <dialog id="variables">
       <div class="card-title">
@@ -439,12 +478,13 @@
         ><button id="stop">停止并关闭</button>
       </div>
       <p id="runtimeInfo">
-        仅运行模板和 HTTP 工具，15
+        仅运行模板、HTTP 和只读 SQL 工具，15
         分钟后停止。调用会发送真实请求，请先检查目标和参数。
       </p>
       <iframe title="MCP 调试客户端" id="client" hidden></iframe>
     </dialog>
     <script src="/static/shell.js"></script>
+    <script src="/static/sql.js"></script>
     <script src="/static/app.js"></script>
     <script src="/static/productivity.js"></script>
     <script src="/static/projects.js"></script>

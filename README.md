@@ -6,7 +6,7 @@
 
 - stdio 与 Streamable HTTP 两种传输
 - Tool 参数：string、integer、number、boolean、array、object
-- 三类处理器：JSON 模板响应、HTTP API、本地命令
+- 支持 JSON 模板响应、HTTP API、数据库只读查询和本地命令
 - HTTP URL/Header/Body 和命令参数支持 `{参数名}` 占位符
 - 命令通过参数数组执行，不经过 shell
 - 输出 `server.py`、依赖、客户端配置、规格 JSON 和 README
@@ -66,7 +66,7 @@ python -m unittest discover -s tests -v
 
 ### 当前项目的临时调试
 
-点击「调试」，选择环境并启动。客户端使用 stdio 连接当前快照，即使导出目标是 HTTP。每个生成器进程共享一个临时服务，重启替换旧服务。仅开放模板和 HTTP 工具，15 分钟自动清理。Linux 下子进程限制 60 秒 CPU 和 512 MiB 地址空间。关闭页面不会立刻停止，使用「停止并关闭」释放资源。
+点击「调试」，选择环境并启动。客户端使用 stdio 连接当前快照，即使导出目标是 HTTP。每个生成器进程共享一个临时服务，重启替换旧服务。支持模板、HTTP 和只读 SQL 工具，15 分钟自动清理。Linux 下子进程限制 60 秒 CPU 和 512 MiB 地址空间。关闭页面不会立刻停止，使用「停止并关闭」释放资源。
 
 调试时 `${ENV:TOKEN}` 分别读取生成器进程的 MCP_DEV_TOKEN、MCP_TEST_TOKEN 或 MCP_PROD_TOKEN，独立运行时读取 TOKEN。只调试可信定义，HTTP 会访问实际网络，进程限制不提供安全沙箱。不得向公网开放调试界面。
 
@@ -116,7 +116,7 @@ docker build --network=none -t my-mcp .
 
 ### 调试环境
 
-在 HTTP 地址使用 `${ENV:API_BASE}/orders/{id}`，或在请求头使用 `Bearer ${ENV:TOKEN}`。侧栏「环境变量」会列出模板、HTTP 工具的引用。选择开发、测试或生产，输入临时值。此选择同时切换调试环境。重新启动临时服务后生效。留空时按所选环境读取生成器进程的 `MCP_DEV_*`、`MCP_TEST_*` 或 `MCP_PROD_*`。
+在 HTTP 地址使用 `${ENV:API_BASE}/orders/{id}`，或在请求头使用 `Bearer ${ENV:TOKEN}`。侧栏「环境变量」会列出模板、HTTP 和数据库工具的引用。选择开发、测试或生产，输入临时值。此选择同时切换调试环境。重新启动临时服务后生效。留空时按所选环境读取生成器进程的 `MCP_DEV_*`、`MCP_TEST_*` 或 `MCP_PROD_*`。
 
 临时值只存在于当前页面和运行中的调试进程，不写入草稿、保存版本和导出文件。切换项目、刷新页面或同步新的配置后请重新填写。停止服务会释放对应进程，页面里的值可用「清空本环境」移除。只运行可信的工具定义，模板或上游接口仍可能主动返回输入值。独立服务按 `.env.example` 设置进程环境变量，无需调试环境前缀。
 
@@ -132,6 +132,33 @@ docker build --network=none -t my-mcp .
 
 环境固定为开发、测试、生产。以 `${ENV:API_BASE}/orders` 为例，保留标记 `ENV`，在「环境变量」为所选环境填写 `API_BASE`。留空时分别读取生成器进程的 `MCP_DEV_API_BASE`、`MCP_TEST_API_BASE`、`MCP_PROD_API_BASE`。修改后重新启动调试。独立导出的服务使用 `API_BASE`。
 
-临时值默认隐藏。点击眼睛只显示该行手动填写的值，切换环境、收起窗口或离开页面会重新隐藏。留空时无法通过此按钮查看生成器进程的环境变量。查看演示可打开侧栏「版本演示」，默认播放 5.2，旧版本仍可选择。
+临时值默认隐藏。点击眼睛只显示该行手动填写的值，切换环境、收起窗口或离开页面会重新隐藏。留空时无法通过此按钮查看生成器进程的环境变量。查看演示可打开侧栏「版本演示」，选择「5.2　交互细节」。
 
 可选的浏览器回归测试需要配套 Client、Python Playwright 和 Chromium。在具备这些依赖的开发环境中运行 `python -m unittest discover -s tests -p ui_workspaces.py`。测试使用临时目录和回环端口，无需连接真实服务。
+
+## 5.3 · 数据库查询
+
+升级后在生成器环境执行 `python -m pip install -r requirements.txt`。侧栏「版本演示」默认播放 5.3，可直接跳到连接、参数、调试和导出章节。
+
+1. 新建工具 `find_orders`，选择「数据库查询 · SQL」。点击「配置数据源」，给连接取名 `ORDERS_DB`。多个 SQL 工具可复用同一名称。请为数据库使用独立的变量名。
+2. 填写当前环境的临时值，点击「测试并查看表」。检查表名和字段后使用该数据源。临时值不写入项目和导出文件。留空时按环境读取 `MCP_DEV_ORDERS_DB`、`MCP_TEST_ORDERS_DB` 或 `MCP_PROD_ORDERS_DB`。
+3. 在编辑器写好查询，点击「同步参数」。检查推断出的类型，按需调整必填项。工具调用方只能传入值。表名、列名和排序由工具作者确定。
+4. 展开「行数、超时与脱敏」，将 `phone` 加入脱敏字段，启动调试，输入付款状态。在 Client 中检查表格、树形或原始响应。
+5. 导出后安装生成项目的依赖，在运行服务的进程环境中设置 `ORDERS_DB`。导出的 SQLite 工具仅使用标准库连接数据库，其他类型按需加入对应驱动。
+
+```sql
+SELECT order_id, city, product, amount, phone
+FROM orders
+WHERE status = :status
+ORDER BY order_id DESC
+```
+
+| 类型 | 环境变量示例 | 可浏览范围 |
+| --- | --- | --- |
+| SQLite | `/data/orders.db` | 已有文件，最多 200 张表或视图 |
+| PostgreSQL | `postgresql://reader:password@localhost:5432/shop` | 当前 schema，最多 3000 列 |
+| MySQL 8 | `mysql://reader:password@localhost:3306/shop` | 当前库，最多 3000 列 |
+
+文件路径相对于运行服务的机器，需填写绝对路径。账号和密码中的特殊字符要按 URL 编码，连接地址不支持额外查询选项。网络数据库请使用可信网络和最小权限只读账号。仅运行已审查的单条 SELECT，尤其留意有副作用的函数。语法校验和只读事务不能替代数据库权限。
+
+默认返回 100 行，最多 1000 行，默认超时 10 秒，最多 30 秒。记录累计超过 2 MiB 时会报错。结果包含 `columns`、`rows` 和 `truncated`。脱敏按结果列名精确匹配，多个列名用逗号分隔。重名列应使用不同的别名。缺失脱敏列时查询会报错。服务端用 `***` 替换整列值，其他列和工具输入不会自动脱敏。

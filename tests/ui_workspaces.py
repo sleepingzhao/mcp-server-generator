@@ -104,3 +104,62 @@ class Workspaces(unittest.TestCase):
         expect(token).to_have_attribute("type", "password")
         p.mouse.click(15, 150)
         expect(p.locator("#connection")).to_be_visible()
+
+    def test_records_csv_and_filter(self):
+        import csv
+
+        p = self.page
+        p.goto("/client/")
+        p.evaluate("""() => {
+          const root=document.createElement("section");
+          document.body.replaceChildren(root);
+          const viewer=createViewer(root,document.createElement("button"),{name:"orders"});
+          const items=Array.from({length:32},(_,i)=>({id:i, city:i===0?"上海":"杭州",name:"=demo"}));
+          viewer.show({result:{structuredContent:{status:200,data:{items}}}});
+        }""")
+        p.get_by_role("button", name="表格").click()
+        expect(p.locator("tbody tr")).to_have_count(25)
+        p.get_by_role("button", name="下一页").click()
+        expect(p.locator("tbody tr")).to_have_count(7)
+        search = p.get_by_placeholder("搜索字段或值")
+        search.fill("杭州")
+        expect(p.locator(".tableSummary")).to_contain_text("31 / 32 行")
+        with p.expect_download() as pending:
+            p.get_by_role("button", name="导出 CSV").click()
+        with pending.value.path().open(encoding="utf-8-sig", newline="") as file:
+            data = list(csv.DictReader(file))
+        self.assertEqual(len(data), 31)
+        self.assertTrue(
+            all(r["city"] == "杭州" and r["name"] == "'=demo" for r in data)
+        )
+        search.fill("找不到的内容")
+        expect(p.get_by_role("button", name="导出 CSV")).to_be_disabled()
+
+    def test_database_config(self):
+        import sqlite3
+        from contextlib import closing
+
+        p = self.page
+        p.goto("/")
+        p.click("#addToolBtn")
+        p.fill("#tn", "find_order")
+        p.select_option("#handler", "sql")
+        p.click("#toolForm .primary")
+        p.click("#dbSetup")
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "demo.db"
+            with closing(sqlite3.connect(path)) as db:
+                db.execute("CREATE TABLE orders(id INTEGER)")
+            p.fill("#dbName", "orders_db")
+            p.fill("#dbValue", str(path))
+            p.click("#dbCheck")
+            expect(p.locator("#catalog")).to_contain_text("orders")
+            p.click("#dbApply")
+            p.fill("#cfg-sql", "SELECT id FROM orders WHERE id = :id")
+            p.click("#syncParams")
+            expect(p.locator("#params")).to_contain_text("integer")
+            self.assertNotIn(str(path), p.evaluate("JSON.stringify(specification())"))
+            p.click("#envBtn")
+            expect(p.locator("#env-var-ORDERS_DB")).to_have_value(str(path))
+            p.click("[data-env=TEST]")
+            expect(p.locator("#env-var-ORDERS_DB")).to_have_value("")

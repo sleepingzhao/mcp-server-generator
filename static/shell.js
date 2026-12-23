@@ -112,3 +112,87 @@ function tintJSON(raw) {
 }
 decorate();
 handleSize();
+
+// Both standalone apps use the same keyboard and pointer interactions.
+function installFinder(items) {
+  const trigger = document.createElement("button");
+  trigger.className = "nav finder-trigger";
+  trigger.innerHTML =
+    icon("search") +
+    "快速查找<kbd>" +
+    (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl ") +
+    "K</kbd>";
+  document.querySelector(".brand").after(trigger);
+  const dialog = document.createElement("dialog");
+  dialog.className = "finder";
+  dialog.setAttribute("aria-label", "快速查找");
+  dialog.innerHTML =
+    "<div>" +
+    icon("search") +
+    '<input type="search" autofocus placeholder="查找工具或操作…" aria-label="快速查找"><button class="icon" aria-label="关闭">' +
+    icon("close") +
+    "</button></div><section></section>";
+  document.body.append(dialog);
+  const input = dialog.querySelector("input"),
+    list = dialog.querySelector("section");
+  let selected;
+  function highlight(i) {
+    const n = list.children.length;
+    if (!n) return;
+    list.children[selected]?.classList.remove("active");
+    selected = (i + n) % n;
+    list.children[selected].classList.add("active");
+    list.children[selected].scrollIntoView({ block: "nearest" });
+  }
+  function render() {
+    list.replaceChildren();
+    const query = input.value.trim().toLowerCase();
+    for (const { label, kind, detail, run, keywords = "" } of items()) {
+      if (![label, detail, keywords].join(" ").toLowerCase().includes(query))
+        continue;
+      const b = document.createElement("button"),
+        small = document.createElement("small");
+      small.textContent = detail;
+      b.innerHTML = icon(kind);
+      b.append(label, small);
+      b.onclick = () => {
+        dialog.close();
+        dismissRail();
+        run();
+      };
+      list.append(b);
+    }
+    if (!list.children.length) list.textContent = "没有匹配项";
+    highlight(0);
+  }
+  trigger.onclick = () => {
+    dismissRail();
+    input.value = "";
+    dialog.showModal();
+    render();
+    input.focus();
+  };
+  dialog.querySelector("button").onclick = () => dialog.close();
+  input.oninput = render;
+  input.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      list.children[selected]?.click();
+    } else if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+      e.preventDefault();
+      highlight(selected + (e.key === "ArrowDown" ? 1 : -1));
+    }
+  };
+  document.addEventListener("keydown", (e) => {
+    if (
+      !(e.metaKey || e.ctrlKey) ||
+      e.key.toLowerCase() !== "k" ||
+      e.isComposing
+    )
+      return;
+    e.preventDefault();
+    if (dialog.open) input.select();
+    else if (!document.querySelector("dialog[open]")) trigger.click();
+  });
+}

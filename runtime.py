@@ -78,6 +78,10 @@ def install(app):
     def client_css():
         return send_from_directory(CLIENT / "static", "client.css")
 
+    @app.get("/static/workbench.js")
+    def workbench():
+        return send_from_directory(CLIENT / "static", "workbench.js")
+
     @app.get("/static/debug.js")
     def script():
         return send_from_directory(CLIENT / "static", "debug.js")

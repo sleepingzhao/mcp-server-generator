@@ -94,6 +94,11 @@
       </header>
       <section class="scroll">
         <div class="sheet">
+          <div id="repair" hidden>
+            <span>返回调试前请确认修改</span
+            ><button id="resume" class="link">应用并调试</button
+            ><button id="endEdit">停止</button>
+          </div>
           <div id="noTool" class="empty" hidden>
             <h2>还没有工具</h2>
             <button class="link" onclick="$('addToolBtn').click()">
@@ -285,7 +290,8 @@
         <button data-close>关闭</button>
       </div>
       <div class="cluster">
-        <button id="latestDemo" class="link">03　界面改版</button
+        <button id="latestDemo" class="link">04　调试工作台</button
+        ><button id="uiDemo">03　界面改版</button
         ><button id="previousDemo">02　订单回归测试</button>
       </div>
       <video
@@ -293,7 +299,7 @@
         muted
         playsinline
         preload="none"
-        src="/static/demo-03.mp4"
+        src="/static/demo-04.mp4"
       ></video>
       <div id="chapters" class="cluster"></div>
     </dialog>

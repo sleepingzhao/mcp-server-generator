@@ -303,3 +303,20 @@ iframe {
 .pane > .row + .field {
   margin-top: 12px !important;
 }
+#repair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--second);
+  font-size: 13px;
+}
+#repair span {
+  margin-right: auto;
+}
+#repair button {
+  font-size: 14px;
+}

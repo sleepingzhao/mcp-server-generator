@@ -225,6 +225,8 @@ function sections(root, sets) {
     pane.className = "pane";
     const b = document.createElement("button");
     b.textContent = title;
+    b.dataset.configField =
+      fields[0].querySelector("[id^=cfg-]")?.id.slice(4) || "";
     b.onclick = () =>
       tabs.forEach(([btn, el]) => {
         el.hidden = b !== btn;

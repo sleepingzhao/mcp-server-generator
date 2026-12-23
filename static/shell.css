@@ -649,3 +649,55 @@ pre.result,
     color: CanvasText;
   }
 }
+.finder-trigger kbd {
+  font-family: inherit;
+  font-size: 12px;
+  margin-left: auto;
+  color: var(--sub);
+}
+dialog.finder {
+  width: min(540px, 92vw);
+  padding: 10px;
+  margin: 12vh auto auto;
+  overflow: hidden;
+}
+.finder > div,
+.finder section button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 13px;
+}
+.finder input {
+  background: transparent;
+  outline: none;
+  border: 0;
+  flex: 1;
+  padding: 3px;
+  min-width: 0;
+  font-size: 17px;
+}
+.finder section {
+  max-height: 52vh;
+  overflow: auto;
+  padding: 9px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--second);
+}
+.finder section button {
+  width: 100%;
+  justify-content: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  font-size: 15px;
+}
+.finder small {
+  color: var(--sub);
+  margin-left: auto;
+  flex: none;
+}
+.finder button.active {
+  background: var(--selection);
+  color: var(--blue);
+}

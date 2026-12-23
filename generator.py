@@ -25,7 +25,7 @@ def _function(tool: dict[str, Any], index: int) -> str:
         if p.get("schema"):
             schema = {**p["schema"], "description": p["description"]}
             hint = f"Annotated[{hint}, Field(json_schema_extra={schema!r})]"
-            checks.append(f"    _check({p['name']!r}, {p['name']}, {schema!r})")
+            checks.append(f"    _validate_param({p['name']!r}, {p['name']}, {schema!r})")
         elif p["description"]:
             hint = f"Annotated[{hint}, Field(description={p['description']!r})]"
         signature.append(

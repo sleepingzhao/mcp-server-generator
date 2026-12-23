@@ -187,7 +187,64 @@ $("apply").onclick = () => {
   invalidate();
   projects();
 };
+installFinder(() => [
+  ...state.tools.map((t, i) => ({
+    label: t.name,
+    keywords: t.description,
+    detail: "工具",
+    kind: t.handler,
+    run: () => selectTool(i),
+  })),
+  ...[
+    "#importBtn",
+    "#addToolBtn",
+    "#previewBtn",
+    "#debugBtn",
+    "[data-dialog=library]",
+    "[data-dialog=settings]",
+    "#replayBtn",
+  ].map((selector) => {
+    const b = document.querySelector(selector);
+    return {
+      label: b.title || b.textContent.trim(),
+      detail: "操作",
+      kind: b.dataset.i,
+      run: () => b.click(),
+    };
+  }),
+]);
+let runtimeProject;
 $("debugBtn").onclick = () => $("runtime").showModal();
+$("resume").onclick = () => {
+  $("debugBtn").click();
+  $("start").click();
+};
+$("endEdit").onclick = () => {
+  $("debugBtn").click();
+  $("stop").click();
+};
+window.addEventListener("message", (e) => {
+  if (
+    e.origin !== location.origin ||
+    e.source !== $("client").contentWindow ||
+    e.data?.type !== "mcp-edit" ||
+    !$("runtime").open ||
+    $("start").disabled ||
+    $("stop").disabled
+  )
+    return;
+  const index = state.tools.findIndex((t) => t.name === e.data.tool);
+  if (index === -1) return;
+  $("runtime").close();
+  $("repair").hidden = false;
+  selectTool(index);
+  const headers = e.data.field === "headers" && $("cfg-headers");
+  if (headers) document.querySelector('[data-config-field="headers"]').click();
+  const input =
+    headers || $("cfg-url") || document.querySelector("#config textarea");
+  input?.focus();
+  input?.scrollIntoView({ block: "center" });
+});
 $("runtime").oncancel = (e) => {
   e.preventDefault();
   $("stop").click();
@@ -198,13 +255,31 @@ action(
     $("stop").disabled = true;
     $("runtimeInfo").textContent = "正在连接…";
     try {
-      await jsonApi("runtime?env=" + $("env").value, specification());
-      $("client").src = "/debug";
+      const spec = specification();
+      const project = JSON.stringify([
+        activeName,
+        spec.name,
+        spec.package,
+        $("env").value,
+      ]);
+      const frame = $("client");
+      frame.inert = true;
+      $("env").disabled = true;
+      await jsonApi("runtime?env=" + $("env").value, spec);
+      frame.dataset.env = $("env").value;
+      if (project === runtimeProject && frame.contentWindow.reloadRuntime) {
+        await frame.contentWindow.reloadRuntime();
+      } else frame.src = "/debug";
+      runtimeProject = project;
+      $("repair").hidden = true;
+      $("start").textContent = "重新启动";
       $("client").hidden = false;
       $("runtimeInfo").textContent =
         $("env").value +
         " · 仅模板与 HTTP · 15 分钟后停止 · 调用会发送真实请求";
     } finally {
+      $("client").inert = false;
+      $("env").disabled = false;
       $("stop").disabled = false;
     }
   },
@@ -213,10 +288,18 @@ action(
 action(
   "stop",
   async () => {
-    if (!$("client").hidden) await jsonApi("runtime", { stop: true });
-    $("client").hidden = true;
-    $("client").src = "about:blank";
-    $("runtime").close();
+    $("start").disabled = true;
+    try {
+      if (!$("client").hidden) await jsonApi("runtime", { stop: true });
+      runtimeProject = null;
+      $("repair").hidden = true;
+      $("start").textContent = "启动并连接";
+      $("client").hidden = true;
+      $("client").src = "about:blank";
+      $("runtime").close();
+    } finally {
+      $("start").disabled = false;
+    }
   },
   "runtimeInfo",
 );
@@ -246,20 +329,27 @@ try {
 projects().catch((e) => setStatus(e.message, true));
 const movie = $("replay").querySelector("video");
 function playEdition(version) {
-  const latest = version === 3;
-  $("latestDemo").classList.toggle("link", latest);
-  $("previousDemo").classList.toggle("link", !latest);
-  const chapters = latest
-    ? [
-        [0, "生成器"],
-        [15, "客户端"],
-        [30, "小屏与深色模式"],
-      ]
-    : [
-        [3, "导入接口"],
-        [16, "填写参数"],
-        [27, "重跑用例"],
-      ];
+  $("latestDemo").classList.toggle("link", version === 4);
+  $("uiDemo").classList.toggle("link", version === 3);
+  $("previousDemo").classList.toggle("link", version === 2);
+  const chapters =
+    version === 4
+      ? [
+          [0, "多标签"],
+          [12.5, "查看响应"],
+          [23, "修复请求"],
+        ]
+      : version === 3
+        ? [
+            [0, "生成器"],
+            [15, "客户端"],
+            [30, "小屏与深色模式"],
+          ]
+        : [
+            [3, "导入接口"],
+            [16, "填写参数"],
+            [27, "重跑用例"],
+          ];
   $("chapters").replaceChildren(
     ...chapters.map(([time, title]) => {
       const btn = document.createElement("button");
@@ -274,10 +364,11 @@ function playEdition(version) {
   movie.src = "/static/demo-0" + version + ".mp4";
   movie.play().catch(() => {});
 }
-$("latestDemo").onclick = () => playEdition(3);
+$("latestDemo").onclick = () => playEdition(4);
+$("uiDemo").onclick = () => playEdition(3);
 $("previousDemo").onclick = () => playEdition(2);
 $("replayBtn").onclick = () => {
   $("replay").showModal();
-  playEdition(3);
+  playEdition(4);
 };
 $("replay").onclose = () => movie.pause();

@@ -6,7 +6,8 @@ import subprocess
 from typing import Any, Annotated, Literal
 from pydantic import Field
 from jsonschema import Draft202012Validator
-from urllib import parse, request
+from urllib import error, parse, request
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver import MCPServer
 mcp = MCPServer({{ name }})
 
@@ -18,13 +19,23 @@ def _check(name, value, schema):
         raise ValueError(f"{name}{error.json_path[1:]} · {error.message}")
 
 
+def _validate_param(name, value, schema):
+    try:
+        _check(name, value, schema)
+    except ValueError as exc:
+        # Report the schema location without echoing rejected input values.
+        raise ToolError("[PARAM] " + str(exc).split(" · ",1)[0]) from None
+
+
 def _format_value(value: Any, values: dict[str, Any]) -> Any:
     if isinstance(value, str):
         def substitute(match):
             if match[1]:
+                if not os.environ.get(match[1]):
+                    raise ToolError(f"[ENV] {match[1]}")
                 return os.environ[match[1]]
             if match[2] not in values:
-                raise ValueError("未知占位符 " + match[2])
+                raise ToolError("[PLACEHOLDER] " + match[2])
             return str(values[match[2]])
         return re.sub(r"\$\{ENV:([A-Za-z_]\w*)\}|\{([A-Za-z_]\w*)\}", substitute, value)
     if isinstance(value, list): return [_format_value(item, values) for item in value]
@@ -42,6 +53,8 @@ def _http_call(config: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]
         out = {}
         for k,v in config.get(section,{}).items():
             match = re.fullmatch(r"\{(\w+)\}",v) if isinstance(v,str) else None
+            if match and match[1] not in values:
+                raise ToolError("[PLACEHOLDER] " + match[1])
             item = values[match[1]] if match else _format_value(v,values)
             if item is not None:
                 out[k] = str(item) if section=="headers" else item
@@ -60,17 +73,23 @@ def _http_call(config: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]
     try:
         with request.urlopen(req, timeout=config.get("timeout", 30)) as response:
             raw = response.read(4194305)
-            if len(raw)>4194304: raise ValueError("响应超过 4 MiB")
+            if len(raw)>4194304: raise ToolError("[HTTP] 响应超过 4 MiB")
             raw = raw.decode("utf-8", errors="replace")
             mode = config.get("response_mode", "auto")
             if mode == "text": payload = raw
             else:
                 try: payload = json.loads(raw)
                 except json.JSONDecodeError:
-                    if mode == "json": raise RuntimeError("HTTP 响应不是合法 JSON")
+                    if mode == "json": raise ToolError("[HTTP] 响应不是合法 JSON")
                     payload = raw
             return {"status": response.status, "data": payload}
-    except Exception as exc: raise RuntimeError(f"HTTP request failed: {exc}") from exc
+    except error.HTTPError as exc:
+        exc.close()
+        raise ToolError(f"[HTTP] {exc.code} {method}") from None
+    except (TimeoutError, error.URLError, OSError) as exc:
+        why = getattr(exc, "reason", exc)
+        detail = "请求超时" if isinstance(why, TimeoutError) else "上游服务无法连接"
+        raise ToolError("[NETWORK] " + detail) from None
 
 def _command_call(config: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
     executable = _format_value(config["executable"], values)

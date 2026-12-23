@@ -31,9 +31,10 @@ def _format_value(value: Any, values: dict[str, Any]) -> Any:
     if isinstance(value, str):
         def substitute(match):
             if match[1]:
-                if not os.environ.get(match[1]):
+                env = globals().get("_runtime_env", os.environ)
+                if not env.get(match[1]):
                     raise ToolError(f"[ENV] {match[1]}")
-                return os.environ[match[1]]
+                return env[match[1]]
             if match[2] not in values:
                 raise ToolError("[PLACEHOLDER] " + match[2])
             return str(values[match[2]])
@@ -45,10 +46,35 @@ def _format_value(value: Any, values: dict[str, Any]) -> Any:
 def _static_call(config: dict[str, Any], values: dict[str, Any]) -> Any:
     return _format_value(config["response"], values)
 
-def _http_call(config: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+def _select_response(value, config):
+    for key in config.get("response_keys", []):
+        if isinstance(key, int) and isinstance(value, list) and key < len(value):
+            value = value[key]
+        elif isinstance(key, str) and isinstance(value, dict) and key in value:
+            value = value[key]
+        else:
+            raise ToolError("[RESPONSE] 路径不存在或类型不符，请检查响应路径")
+    limit = config.get("response_limit")
+    if limit:
+        if not isinstance(value, list):
+            raise ToolError("[RESPONSE] 限制条数需要数组")
+        value = value[:limit]
+    fields = config.get("response_fields")
+    if not fields:
+        return value
+    def select(item):
+        if not isinstance(item, dict) or any(k not in item for k in fields):
+            raise ToolError("[RESPONSE] 请核对保留字段及对象类型")
+        return {k: item[k] for k in fields}
+    return [select(item) for item in value] if isinstance(value, list) else select(value)
+
+def _http_call(config: dict[str, Any], values: dict[str, Any]) -> Any:
     method = config["method"]
     encoded = {k:parse.quote(str(v),safe="") for k,v in values.items()}
     url = _format_value(config["url"],encoded)
+    target = parse.urlsplit(url)
+    if target.scheme not in ("http","https") or not target.hostname or target.username is not None:
+        raise ToolError("[HTTP] 请检查 API 基地址")
     def mapping(section):
         out = {}
         for k,v in config.get(section,{}).items():
@@ -82,7 +108,7 @@ def _http_call(config: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]
                 except json.JSONDecodeError:
                     if mode == "json": raise ToolError("[HTTP] 响应不是合法 JSON")
                     payload = raw
-            return {"status": response.status, "data": payload}
+            return _select_response({"status": response.status, "data": payload}, config)
     except error.HTTPError as exc:
         exc.close()
         raise ToolError(f"[HTTP] {exc.code} {method}") from None

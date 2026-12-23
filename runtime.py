@@ -13,12 +13,13 @@ from generator import generate_project, validate_spec
 
 CLIENT = Path(__file__).resolve().parent.parent / "mcp-client"
 LIMITS = """
-import sys, runpy
+import sys, runpy, os
 if sys.platform.startswith("linux"):
     import resource
     resource.setrlimit(resource.RLIMIT_CPU,(60,60))
     resource.setrlimit(resource.RLIMIT_AS,(536870912,536870912))
-runpy.run_path(sys.argv[1],run_name="__main__")
+values = {k.removeprefix("MCP_VALUE_"):v for k,v in os.environ.items() if k.startswith("MCP_VALUE_")}
+runpy.run_path(sys.argv[1],run_name="__main__",init_globals={"_runtime_env":values})
 """
 
 
@@ -101,16 +102,32 @@ def install(app):
         if profile not in ("DEV", "TEST", "PROD"):
             raise ValueError("环境无效")
         project = generate_project(spec)
+        supplied = data.get("runtimeValues", {})
+        if not isinstance(supplied, dict) or not all(
+            isinstance(v, str) and len(v) <= 16384 and "\x00" not in v
+            for v in supplied.values()
+        ):
+            raise ValueError("调试变量需要字符串，单项最多 16384 字符")
         env = {}
         for key in re.findall(r"^([A-Za-z_]\w*)=", project.files[".env.example"], re.M):
             if key.startswith(("LD_", "PYTHON", "DYLD_")) or key in ("PATH", "HOME"):
                 raise ValueError("环境变量名受限")
             source = "MCP_" + profile + "_" + key
-            if source in os.environ:
-                env[key] = os.environ[source]
+            # Never use user-provided names as interpreter or loader settings.
+            value = supplied.get(key) or os.environ.get(source)
+            if value:
+                env["MCP_VALUE_" + key] = value
+
+        def target_url(url):
+            return re.sub(
+                r"\$\{ENV:([A-Za-z_]\w*)\}",
+                lambda m: env.get("MCP_VALUE_" + m[1], m[0]),
+                url,
+            )
+
         try:
             targets = sorted(
-                (t["name"], t["config"].get("method"), t["config"].get("url"))
+                (t["name"], t["config"].get("method"), target_url(t["config"]["url"]))
                 for t in spec["tools"]
                 if t["handler"] == "http"
             )

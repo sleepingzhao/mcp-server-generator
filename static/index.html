@@ -32,6 +32,7 @@
       <button class="nav" data-i="sliders" data-dialog="settings">
         项目设置
       </button>
+      <button class="nav" data-i="layers" id="envBtn">环境变量</button>
       <div class="section-title">
         <span>工具 <span id="count"></span></span
         ><button
@@ -112,6 +113,13 @@
                 <h2 id="toolName"></h2>
                 <p id="toolDesc"></p>
               </div>
+              <button
+                id="duplicateTool"
+                class="icon"
+                data-i="copy"
+                title="复制工具"
+                aria-label="复制工具"
+              ></button>
               <button id="editTool" class="soft" data-i="edit">编辑工具</button>
             </div>
             <section class="block">
@@ -290,7 +298,8 @@
         <button data-close>关闭</button>
       </div>
       <div class="cluster">
-        <button id="latestDemo" class="link">04　调试工作台</button
+        <button id="latestDemo" class="link">05　开发效率</button
+        ><button id="debugDemo">04　调试工作台</button
         ><button id="uiDemo">03　界面改版</button
         ><button id="previousDemo">02　订单回归测试</button>
       </div>
@@ -299,7 +308,7 @@
         muted
         playsinline
         preload="none"
-        src="/static/demo-04.mp4"
+        src="/static/demo-05.mp4"
       ></video>
       <div id="chapters" class="cluster"></div>
     </dialog>
@@ -307,6 +316,10 @@
       <div class="card-title">
         <h2>从接口定义导入</h2>
         <button onclick="this.closest('dialog').close()">关闭</button>
+      </div>
+      <div class="importModes">
+        <button id="replaceMode" aria-pressed="true">导入项目</button
+        ><button id="syncMode" aria-pressed="false">增量同步</button>
       </div>
       <p>支持 OpenAPI 3.x、Swagger 2.0、Postman、cURL 及 server-spec.json</p>
       <input type="file" id="file" accept=".json,.yaml,.yml,.txt" />
@@ -318,7 +331,7 @@
         ></textarea>
       </div>
       <input id="base" placeholder="可选 · API 基地址（含路径前缀）" />
-      <p class="tiny">
+      <p class="tiny" id="importNote">
         导入会替换编辑区。请先保存修改，并用环境变量替换明文凭据。
       </p>
       <div class="cluster">
@@ -326,7 +339,25 @@
         ><button class="primary" id="apply" disabled>导入选中项</button>
       </div>
       <p id="warnings"></p>
+      <div id="planSummary"></div>
       <div id="choices"></div>
+    </dialog>
+    <dialog id="variables">
+      <div class="card-title">
+        <h2>环境变量</h2>
+        <button data-close>完成</button>
+      </div>
+      <div class="importModes" id="profiles">
+        <button data-env="DEV">开发</button><button data-env="TEST">测试</button
+        ><button data-env="PROD">生产</button>
+      </div>
+      <p class="tiny">
+        自动识别配置中的
+        <code>${ENV:变量名}</code
+        >。临时值仅用于当前页面调试，留空时读取生成器进程环境。
+      </p>
+      <div id="varList"></div>
+      <div class="actions"><button id="clearValues">清空本环境</button></div>
     </dialog>
     <dialog id="runtime">
       <div class="card-title">
@@ -347,6 +378,7 @@
     </dialog>
     <script src="/static/shell.js"></script>
     <script src="/static/app.js"></script>
+    <script src="/static/productivity.js"></script>
     <script src="/static/projects.js"></script>
   </body>
 </html>

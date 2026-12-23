@@ -1,6 +1,5 @@
 "use strict";
-let imported,
-  activeName = "";
+let activeName = "";
 const draftKey = "generator-draft-v1";
 async function jsonApi(path, body, method = body ? "POST" : "GET") {
   const r = await fetch("/api/" + path, {
@@ -51,6 +50,7 @@ function draft() {
   }
 }
 function loadSpec(spec, name = "") {
+  clearOverrides();
   activeName = name;
   for (const key of ["name", "package", "transport", "host", "port"])
     $(key).value = spec[key];
@@ -129,64 +129,7 @@ action("delete", async () => {
   draft();
   await projects();
 });
-$("importBtn").onclick = () => $("importer").showModal();
-function invalidate() {
-  $("apply").disabled = true;
-  $("choices").replaceChildren();
-  $("warnings").textContent = "";
-}
-$("file").onchange = async () => {
-  invalidate();
-  if ($("file").files.length)
-    $("source").value = await $("file").files[0].text();
-};
-$("source").oninput = $("base").oninput = invalidate;
-action(
-  "parse",
-  async () => {
-    invalidate();
-    const { spec, warnings } = await jsonApi("import", {
-      text: $("source").value,
-      base: $("base").value.trim(),
-    });
-    imported = spec;
-    $("warnings").textContent = warnings.join("\n");
-    for (const t of spec.tools) {
-      const label = document.createElement("label"),
-        box = document.createElement("input");
-      box.type = "checkbox";
-      box.checked = true;
-      label.append(
-        box,
-        t.name +
-          " · " +
-          (t.config.method || t.handler) +
-          " " +
-          (t.config.url || t.description),
-      );
-      $("choices").append(label);
-    }
-    $("apply").disabled = false;
-  },
-  "warnings",
-);
-$("all").onclick = () => {
-  const boxes = [...$("choices").querySelectorAll("input")];
-  const value = boxes.some((b) => !b.checked);
-  boxes.forEach((b) => (b.checked = value));
-};
-$("apply").onclick = () => {
-  const tools = imported.tools.filter(
-    (_, i) => $("choices").children[i].firstChild.checked,
-  );
-  if (!tools.length) return;
-  loadSpec({ ...imported, tools });
-  $("importer").close();
-  $("source").value = "";
-  $("file").value = "";
-  invalidate();
-  projects();
-};
+setupImport();
 installFinder(() => [
   ...state.tools.map((t, i) => ({
     label: t.name,
@@ -197,6 +140,9 @@ installFinder(() => [
   })),
   ...[
     "#importBtn",
+    "#syncMode",
+    "#envBtn",
+    ...(state.selected >= 0 ? ["#duplicateTool"] : []),
     "#addToolBtn",
     "#previewBtn",
     "#debugBtn",
@@ -208,7 +154,7 @@ installFinder(() => [
     return {
       label: b.title || b.textContent.trim(),
       detail: "操作",
-      kind: b.dataset.i,
+      kind: b.dataset.i || "refresh",
       run: () => b.click(),
     };
   }),
@@ -238,10 +184,27 @@ window.addEventListener("message", (e) => {
   $("runtime").close();
   $("repair").hidden = false;
   selectTool(index);
-  const headers = e.data.field === "headers" && $("cfg-headers");
-  if (headers) document.querySelector('[data-config-field="headers"]').click();
+  if (e.data.field === "variables") {
+    $("envBtn").click();
+    return;
+  }
+  const field = ["headers", "response_path"].includes(e.data.field)
+    ? e.data.field
+    : "url";
   const input =
-    headers || $("cfg-url") || document.querySelector("#config textarea");
+    $("cfg-" + field) ||
+    $("cfg-url") ||
+    document.querySelector("#config textarea");
+  document.querySelector('[data-config-field="' + field + '"]')?.click();
+  if (
+    field === "response_path" &&
+    input?.id === "cfg-response_path" &&
+    typeof e.data.path === "string" &&
+    e.data.path.startsWith("$")
+  ) {
+    input.value = (input.value.trim() || "$") + e.data.path.slice(1);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
   input?.focus();
   input?.scrollIntoView({ block: "center" });
 });
@@ -265,7 +228,10 @@ action(
       const frame = $("client");
       frame.inert = true;
       $("env").disabled = true;
-      await jsonApi("runtime?env=" + $("env").value, spec);
+      await jsonApi("runtime?env=" + $("env").value, {
+        ...spec,
+        runtimeValues: runtimeValues($("env").value),
+      });
       frame.dataset.env = $("env").value;
       if (project === runtimeProject && frame.contentWindow.reloadRuntime) {
         await frame.contentWindow.reloadRuntime();
@@ -308,6 +274,7 @@ for (const event of ["change", "input", "click"])
     .querySelector("main")
     .addEventListener(event, () => setTimeout(draft, 0));
 $("exampleBtn").addEventListener("click", () => {
+  clearOverrides();
   activeName = "";
   draft();
   projects();
@@ -328,28 +295,45 @@ try {
 }
 projects().catch((e) => setStatus(e.message, true));
 const movie = $("replay").querySelector("video");
+const editions = {
+  5: [
+    "latestDemo",
+    [
+      [0, "复制与同步"],
+      [16, "环境变量"],
+      [22, "处理响应"],
+      [35, "独立客户端"],
+    ],
+  ],
+  4: [
+    "debugDemo",
+    [
+      [0, "多标签"],
+      [12.5, "查看响应"],
+      [23, "修复请求"],
+    ],
+  ],
+  3: [
+    "uiDemo",
+    [
+      [0, "生成器"],
+      [15, "客户端"],
+      [30, "小屏与深色模式"],
+    ],
+  ],
+  2: [
+    "previousDemo",
+    [
+      [3, "导入接口"],
+      [16, "填写参数"],
+      [27, "重跑用例"],
+    ],
+  ],
+};
 function playEdition(version) {
-  $("latestDemo").classList.toggle("link", version === 4);
-  $("uiDemo").classList.toggle("link", version === 3);
-  $("previousDemo").classList.toggle("link", version === 2);
-  const chapters =
-    version === 4
-      ? [
-          [0, "多标签"],
-          [12.5, "查看响应"],
-          [23, "修复请求"],
-        ]
-      : version === 3
-        ? [
-            [0, "生成器"],
-            [15, "客户端"],
-            [30, "小屏与深色模式"],
-          ]
-        : [
-            [3, "导入接口"],
-            [16, "填写参数"],
-            [27, "重跑用例"],
-          ];
+  for (const [id] of Object.values(editions))
+    $(id).classList.toggle("link", id === editions[version][0]);
+  const chapters = editions[version][1];
   $("chapters").replaceChildren(
     ...chapters.map(([time, title]) => {
       const btn = document.createElement("button");
@@ -364,11 +348,10 @@ function playEdition(version) {
   movie.src = "/static/demo-0" + version + ".mp4";
   movie.play().catch(() => {});
 }
-$("latestDemo").onclick = () => playEdition(4);
-$("uiDemo").onclick = () => playEdition(3);
-$("previousDemo").onclick = () => playEdition(2);
+for (const [version, [id]] of Object.entries(editions))
+  $(id).onclick = () => playEdition(Number(version));
 $("replayBtn").onclick = () => {
   $("replay").showModal();
-  playEdition(4);
+  playEdition(5);
 };
 $("replay").onclose = () => movie.pause();

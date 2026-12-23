@@ -13,6 +13,7 @@ from generator import SpecError, generate_project
 from importers import parse
 from projects import api
 from runtime import install
+from sync_plan import plan_sync
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"))
@@ -38,7 +39,12 @@ def import_spec():
     if not isinstance(data, dict) or not isinstance(data.get("text"), str):
         raise ValueError("需要导入文本")
     spec, warnings = parse(data["text"], data.get("base", ""))
-    return dict(ok=True, spec=spec, warnings=warnings)
+    result = dict(ok=True, spec=spec, warnings=warnings)
+    if "current" in data:
+        if not isinstance(data["current"], dict):
+            raise ValueError("当前项目格式错误")
+        result["plan"] = plan_sync(data["current"], spec)
+    return result
 
 
 @app.after_request

@@ -5,6 +5,7 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from response_rules import parse_path
 from validator import TYPE_MAP, GeneratedProject, validate_spec
 from validator import SpecError as SpecError
 
@@ -25,7 +26,9 @@ def _function(tool: dict[str, Any], index: int) -> str:
         if p.get("schema"):
             schema = {**p["schema"], "description": p["description"]}
             hint = f"Annotated[{hint}, Field(json_schema_extra={schema!r})]"
-            checks.append(f"    _validate_param({p['name']!r}, {p['name']}, {schema!r})")
+            checks.append(
+                f"    _validate_param({p['name']!r}, {p['name']}, {schema!r})"
+            )
         elif p["description"]:
             hint = f"Annotated[{hint}, Field(description={p['description']!r})]"
         signature.append(
@@ -43,7 +46,10 @@ def _function(tool: dict[str, Any], index: int) -> str:
         f"    values = {{{args_dict}}}",
     ]
     call = HANDLERS[tool["handler"]]
-    lines.append(f"    return {call}({tool['config']!r}, values)")
+    config = tool["config"]
+    if tool["handler"] == "http":
+        config = {**config, "response_keys": parse_path(config["response_path"])}
+    lines.append(f"    return {call}({config!r}, values)")
     return "\n".join(lines)
 
 
@@ -144,5 +150,8 @@ stdio 模式可把 mcp-config.json 合并到 MCP Client 配置中，并把 serve
     )
     files["README.md"] += (
         "\n运行前请将 .env.example 中的变量设置到进程环境。用 python -m unittest discover -s tests 测试。\n"
+    )
+    files["README.md"] += (
+        "\nHTTP 工具默认返回 status 和 data。字段路径从此对象开始，先提取路径，再限制数组条数并筛选字段。\n"
     )
     return GeneratedProject(spec["slug"], files)

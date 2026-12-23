@@ -127,7 +127,10 @@ def operations(doc, base, warnings):
             if method not in METHODS:
                 continue
             root = base or server(op) or server(item) or default
-            if not root or not root.startswith(("http://", "https://")) or "{" in root:
+            if not root or not (
+                re.fullmatch(r"\$\{ENV:[A-Za-z_]\w*\}(/[^{}]*)?", root)
+                or (root.startswith(("http://", "https://")) and "{" not in root)
+            ):
                 raise ValueError("请指定绝对 API 基地址（含路径前缀）")
             name = identifier(op.get("operationId") or method + "_" + path, names)
             cfg = dict(

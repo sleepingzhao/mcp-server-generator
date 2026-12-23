@@ -372,10 +372,32 @@ function renderConfig() {
     addTextField(root, "超时秒（1-300）", "timeout", config.timeout);
     row.classList.add("request");
     const [, , opts, query, headers, body, timeout] = root.children;
+    const output = document.createElement("div");
+    addTextField(
+      output,
+      "响应路径 · $ 为完整结果，$.data 为响应正文",
+      "response_path",
+      config.response_path || "$",
+    );
+    addTextField(
+      output,
+      "保留字段 · 用英文逗号分隔，留空保留全部",
+      "response_fields",
+      Array.isArray(config.response_fields)
+        ? config.response_fields.join(", ")
+        : config.response_fields || "",
+    );
+    addTextField(
+      output,
+      "数组最多返回条数 · 0 为不限制",
+      "response_limit",
+      config.response_limit || 0,
+    );
     sections(root, [
       ["Query", query],
       ["Headers", headers],
       ["Body", body],
+      ["响应处理", output],
       ["高级选项", opts, timeout],
     ]);
     return;
@@ -577,15 +599,21 @@ $("themeBtn").addEventListener("click", toggleTheme);
 $("exampleBtn").addEventListener("click", loadExample);
 $("previewBtn").addEventListener("click", preview);
 $("downloadBtn").addEventListener("click", downloadZip);
-let adding = false;
-function editTool(create) {
+let adding = false,
+  pendingCopy;
+function editTool(create, copy) {
+  pendingCopy = copy;
   adding = create;
   let n = 1,
-    t = create ? freshTool() : state.tools[state.selected];
+    t = create ? copy || freshTool() : state.tools[state.selected];
   if (create)
     while (state.tools.some((x) => x.name === t.name))
       t.name = "new_tool_" + ++n;
-  $("metaTitle").textContent = create ? "添加工具" : "编辑工具";
+  $("metaTitle").textContent = copy
+    ? "复制工具"
+    : create
+      ? "添加工具"
+      : "编辑工具";
   $("tn").value = t.name;
   $("tn").setCustomValidity("");
   $("td").value = t.description;
@@ -594,6 +622,21 @@ function editTool(create) {
   $("metadata").showModal();
   $("tn").select();
 }
+$("duplicateTool").onclick = () => {
+  const copy = structuredClone(state.tools[state.selected]);
+  let suffix = "_copy",
+    number = 1;
+  const base = copy.name;
+  while (
+    state.tools.some(
+      (t) => t.name === base.slice(0, 64 - suffix.length) + suffix,
+    )
+  )
+    suffix = "_copy_" + ++number;
+  copy.name = base.slice(0, 64 - suffix.length) + suffix;
+  delete copy.function_name;
+  editTool(true, copy);
+};
 $("addToolBtn").onclick = () => editTool(true);
 $("editTool").onclick = () => editTool(false);
 $("removeToolBtn").onclick = () => {
@@ -606,7 +649,7 @@ $("removeToolBtn").onclick = () => {
 $("tn").oninput = () => $("tn").setCustomValidity("");
 $("toolForm").onsubmit = (e) => {
   e.preventDefault();
-  const t = adding ? freshTool() : state.tools[state.selected];
+  const t = adding ? pendingCopy || freshTool() : state.tools[state.selected];
   const name = $("tn").value.trim();
   if (state.tools.some((x) => x !== t && x.name === name)) {
     $("tn").setCustomValidity("已有同名工具");
@@ -618,6 +661,7 @@ $("toolForm").onsubmit = (e) => {
     t.handler = $("handler").value;
     t.config = defaultConfig(t.handler);
   }
+  if (t.name !== name) delete t.function_name;
   t.name = name;
   t.description = $("td").value;
   if (adding) addTool(t);

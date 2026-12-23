@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import keyword
 from nested import normalize
+from response_rules import response_options
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -161,10 +162,13 @@ def validate_spec(raw: Any) -> dict[str, Any]:
             )
             if method not in ("GET", "POST", "PUT", "PATCH", "DELETE"):
                 raise SpecError(f"Tool {tool_name} HTTP 方法无效")
+            check_url = re.sub(
+                r"^\$\{ENV:[A-Za-z_]\w*\}(?=/|$)", "https://variable.invalid", url
+            )
             if (
-                not url.startswith(("http://", "https://"))
-                or not urlsplit(url).hostname
-                or urlsplit(url).username is not None
+                not check_url.startswith(("http://", "https://"))
+                or not urlsplit(check_url).hostname
+                or urlsplit(check_url).username is not None
             ):
                 raise SpecError(f"Tool {tool_name} 需要有效的 HTTP URL")
             params_mode = str(config.get("params_mode") or "auto")
@@ -184,6 +188,7 @@ def validate_spec(raw: Any) -> dict[str, Any]:
                 "body": _json_object(config.get("body"), "Body"),
                 "params_mode": params_mode,
                 "response_mode": response_mode,
+                **response_options(config),
                 "timeout": timeout,
             }
         elif handler == "command":

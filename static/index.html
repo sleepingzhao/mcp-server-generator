@@ -1,52 +1,346 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MCP Server Generator</title>
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-  <header class="app-header">
-    <div class="brand"><span class="brand-icon">⚡</span><h1>MCP Server Generator</h1></div>
-    <div class="actions"><button id="replayBtn">▶ 本版演示</button><button id="themeBtn" aria-label="切换明暗主题" title="切换明暗主题">☀️ 浅色</button><button id="exampleBtn">载入示例</button><button id="importBtn">导入 API / 规格</button><button id="debugBtn">启动调试</button><button id="previewBtn">生成预览</button><button id="downloadBtn" class="primary">下载 ZIP</button></div>
-  </header>
-  <main class="workspace">
-    <aside class="sidebar">
-      <div class="card"><div class="card-title"><h2>我的项目</h2><button class="compact" id="save">保存版本</button></div>
-      <select id="project"></select>
-      <div class="field"><select id="versions"></select></div>
-      <div class="cluster"><button id="open">打开版本</button><button id="copy">另存为</button><button class="danger" id="delete">删除</button></div>
-      <label class="check"><input type="checkbox" id="cache">在此浏览器自动保存草稿</label><p class="tiny" id="draft"></p></div>
-      <div class="card"><h2>项目配置</h2><div class="field"><label for="name">名称</label><input id="name" value="My MCP Server"></div><div class="field"><label for="package">项目包名</label><input id="package" value="my_mcp_server"></div><div class="field"><label for="desc">描述</label><textarea id="desc">Generated MCP server</textarea></div><div class="field"><label for="transport">传输</label><select id="transport"><option value="stdio">stdio（推荐）</option><option value="streamable-http">Streamable HTTP</option></select></div><div id="http" class="row" hidden><div><label for="host">Host</label><input id="host" value="127.0.0.1"></div><div><label for="port">Port</label><input id="port" type="number" value="8000"></div></div></div>
-      <div class="card"><div class="card-title"><h2>Tools</h2><button id="addToolBtn" class="compact" aria-label="添加 Tool">＋</button></div><div id="tools"></div></div>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MCP Generator</title>
+    <link rel="stylesheet" href="/static/shell.css" />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <button
+      class="scrim"
+      onclick="dismissRail()"
+      aria-label="关闭侧栏"
+    ></button>
+    <aside class="rail">
+      <div class="brand">
+        <span class="mark" data-i="cube"></span>
+        <h1>MCP Generator</h1>
+        <button
+          class="icon railToggle"
+          data-i="close"
+          aria-label="关闭侧栏"
+          onclick="dismissRail()"
+        ></button>
+      </div>
+      <div class="section-title">项目</div>
+      <button class="nav" data-i="folder" data-dialog="library">
+        我的项目
+      </button>
+      <button class="nav" data-i="upload" id="importBtn">导入接口</button>
+      <button class="nav" data-i="sliders" data-dialog="settings">
+        项目设置
+      </button>
+      <div class="section-title">
+        <span>工具 <span id="count"></span></span
+        ><button
+          class="icon"
+          data-i="plus"
+          id="addToolBtn"
+          title="添加工具"
+          aria-label="添加工具"
+        ></button>
+      </div>
+      <div id="tools"></div>
+      <footer>
+        <button class="nav" id="exampleBtn" data-i="layers">载入示例</button>
+        <button class="nav" id="replayBtn" data-i="film">版本演示</button>
+        <button class="nav" id="themeBtn" aria-label="切换明暗主题"></button>
+      </footer>
     </aside>
-    <section class="editor-pane">
-      <div id="noTool" class="empty">新建或选择一个 Tool</div>
-      <div id="editor" hidden><div class="card"><div class="card-title"><h2>Tool</h2><button id="removeToolBtn" class="danger compact">删除</button></div><div class="row"><div><label for="tn">名称</label><input id="tn"></div><div><label for="handler">处理器</label><select id="handler"><option value="static">模板响应</option><option value="http">HTTP API</option><option value="command">本地命令</option></select></div></div><div class="field"><label for="td">描述</label><textarea id="td"></textarea></div></div><div class="card"><div class="card-title"><h2>参数</h2><button id="addParamBtn" class="compact" aria-label="添加参数">＋</button></div><div id="params"></div></div><div class="card"><h2>处理器配置</h2><div id="config"></div></div></div>
-    </section>
-    <section class="preview-pane"><h2>项目预览</h2><div id="status" class="status">点击“生成预览”</div><div id="tabs" class="tabs"></div><pre id="code">// 生成文件显示于此</pre></section>
-  </main>
-  <dialog id="replay">
-    <div class="card-title"><h2>02　从接口定义到回归测试</h2><button onclick="this.closest('dialog').close()">关闭</button></div>
-    <video controls muted playsinline preload="none" src="/static/demo-02.mp4"></video>
-    <div class="cluster"><button data-second="3">01　导入接口</button><button data-second="16">02　填写参数</button><button data-second="27">03　重跑用例</button></div>
-  </dialog>
-  <dialog id="importer">
-    <div class="card-title"><h2>从接口定义导入</h2><button onclick="this.closest('dialog').close()">关闭</button></div>
-    <p>支持 OpenAPI 3.x、Swagger 2.0、Postman、cURL 及 server-spec.json</p>
-    <input type="file" id="file" accept=".json,.yaml,.yml,.txt">
-    <div class="field"><textarea rows="8" id="source" placeholder="粘贴 JSON、YAML 或 cURL 命令"></textarea></div>
-    <input id="base" placeholder="可选 · API 基地址（含路径前缀）">
-    <p class="tiny">导入会替换编辑区。请先保存修改，并用环境变量替换明文凭据。</p>
-    <div class="cluster"><button id="parse">解析</button><button id="all">全选 / 清空</button><button class="primary" id="apply" disabled>导入选中项</button></div>
-    <p id="warnings"></p><div id="choices"></div>
-  </dialog>
-  <dialog id="runtime">
-    <div class="card-title"><h2>临时服务 · stdio</h2><select id="env" style="width:auto"><option value="DEV">开发</option><option value="TEST">测试</option><option value="PROD">生产</option></select>
-      <button id="start" class="primary">启动并连接</button><button id="stop">停止并关闭</button></div>
-    <p id="runtimeInfo">仅运行模板和 HTTP 工具，15 分钟后停止。调用会发送真实请求，请先检查目标和参数。</p>
-    <iframe title="MCP 调试客户端" id="client" hidden></iframe>
-  </dialog>
-  <script src="/static/app.js"></script>
-<script src="/static/projects.js"></script></body></html>
+    <main>
+      <header class="toolbar">
+        <div class="crumb">
+          <button
+            class="railToggle icon"
+            onclick="toggleRail()"
+            data-i="panel"
+            title="切换侧栏"
+            aria-label="切换侧栏"
+          ></button
+          ><span id="projectName"></span><i data-i="right"></i
+          ><strong>工具编辑</strong>
+        </div>
+        <div class="actions">
+          <button
+            id="save"
+            data-i="save"
+            title="保存版本"
+            aria-label="保存版本"
+          >
+            <span>保存</span>
+          </button>
+          <button
+            id="previewBtn"
+            data-i="code"
+            title="生成预览"
+            aria-label="代码预览"
+          >
+            <span>预览</span>
+          </button>
+          <button
+            id="debugBtn"
+            data-i="play"
+            aria-label="启动调试"
+            title="启动调试"
+          >
+            <span>调试</span>
+          </button>
+          <button id="downloadBtn" class="primary" data-i="download">
+            导出 ZIP
+          </button>
+        </div>
+      </header>
+      <section class="scroll">
+        <div class="sheet">
+          <div id="noTool" class="empty" hidden>
+            <h2>还没有工具</h2>
+            <button class="link" onclick="$('addToolBtn').click()">
+              添加工具
+            </button>
+          </div>
+          <div id="editor" hidden>
+            <div class="hero">
+              <span class="emblem" id="glyph"></span>
+              <div class="heading">
+                <h2 id="toolName"></h2>
+                <p id="toolDesc"></p>
+              </div>
+              <button id="editTool" class="soft" data-i="edit">编辑工具</button>
+            </div>
+            <section class="block">
+              <div class="section-title">
+                <h2>输入参数</h2>
+                <button class="link" data-i="plus" id="addParamBtn">
+                  添加参数
+                </button>
+              </div>
+              <div id="params"></div>
+            </section>
+            <section class="block">
+              <div class="section-title">
+                <h2 id="configTitle"></h2>
+                <button
+                  id="copyCode"
+                  class="icon"
+                  data-i="copy"
+                  aria-label="复制响应模板"
+                  title="复制响应模板"
+                ></button>
+              </div>
+              <div id="config"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div role="status" id="status" hidden></div>
+    <dialog id="metadata">
+      <form id="toolForm">
+        <div class="card-title">
+          <h2 id="metaTitle">编辑工具</h2>
+          <button type="button" data-close>取消</button>
+        </div>
+        <label for="tn">工具名称</label
+        ><input
+          id="tn"
+          required
+          pattern="[a-zA-Z][a-zA-Z0-9_.\-]{0,63}"
+          title="以字母开头，最长 64 位"
+        />
+        <div class="field">
+          <label for="td">描述</label><textarea id="td"></textarea>
+        </div>
+        <label for="handler">处理器</label>
+        <select id="handler">
+          <option value="static">模板响应</option>
+          <option value="http">HTTP API</option>
+          <option value="command">本地命令</option>
+        </select>
+        <div class="actions">
+          <button
+            type="button"
+            id="removeToolBtn"
+            class="danger"
+            data-i="trash"
+          >
+            删除工具
+          </button>
+          <div class="spacer"></div>
+          <button class="primary">完成</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="parameter">
+      <form id="paramForm">
+        <div class="card-title">
+          <h2 id="paramTitle">编辑参数</h2>
+          <button type="button" data-close>取消</button>
+        </div>
+        <div class="row">
+          <div>
+            <label for="paramName">名称</label
+            ><input id="paramName" required pattern="[a-zA-Z_][a-zA-Z_0-9]*" />
+          </div>
+          <div>
+            <label for="paramType">类型</label
+            ><select id="paramType">
+              <option>string</option>
+              <option>integer</option>
+              <option>number</option>
+              <option>boolean</option>
+              <option>array</option>
+              <option>object</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="paramDesc">描述</label
+          ><input id="paramDesc" placeholder="可选" />
+        </div>
+        <label class="check"
+          ><input id="paramRequired" type="checkbox" />必填</label
+        >
+        <details id="model">
+          <summary>查看嵌套模型</summary>
+          <pre class="result"></pre>
+        </details>
+        <div class="actions">
+          <button id="paramDelete" class="danger" type="button">
+            删除参数
+          </button>
+          <div class="spacer"></div>
+          <button class="primary">完成</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="settings">
+      <div class="card-title">
+        <h2>项目设置</h2>
+        <button data-close>完成</button>
+      </div>
+      <label for="name">名称</label><input id="name" value="My MCP Server" />
+      <div class="field">
+        <label for="package">项目包名</label
+        ><input id="package" value="my_mcp_server" />
+      </div>
+      <div class="field">
+        <label for="desc">描述</label
+        ><textarea id="desc">Generated MCP server</textarea>
+      </div>
+      <div class="field">
+        <label for="transport">传输</label
+        ><select id="transport">
+          <option value="stdio">stdio</option>
+          <option value="streamable-http">Streamable HTTP</option>
+        </select>
+      </div>
+      <div id="http" class="row field" hidden>
+        <div>
+          <label for="host">Host</label><input id="host" value="127.0.0.1" />
+        </div>
+        <div>
+          <label for="port">Port</label
+          ><input id="port" type="number" value="8000" />
+        </div>
+      </div>
+      <label class="check"
+        ><input type="checkbox" id="cache" />在此浏览器自动保存草稿</label
+      >
+      <p class="tiny" id="draft"></p>
+    </dialog>
+    <dialog id="library">
+      <div class="card-title">
+        <h2>我的项目</h2>
+        <button data-close>关闭</button>
+      </div>
+      <label for="project">项目</label
+      ><select id="project"></select>
+      <div class="field">
+        <label for="versions">历史版本</label
+        ><select id="versions"></select>
+      </div>
+      <p id="libraryNote" role="status"></p>
+      <div class="actions">
+        <button class="danger" id="delete">删除项目</button>
+        <div class="spacer"></div>
+        <button id="copy">当前另存为</button
+        ><button id="open" class="primary">打开版本</button>
+      </div>
+    </dialog>
+    <dialog id="preview">
+      <div class="card-title">
+        <h2>代码预览</h2>
+        <button data-close>关闭</button>
+      </div>
+      <div class="files">
+        <nav id="tabs"></nav>
+        <pre id="code"></pre>
+      </div>
+    </dialog>
+    <dialog id="replay">
+      <div class="card-title">
+        <h2>版本演示</h2>
+        <button data-close>关闭</button>
+      </div>
+      <div class="cluster">
+        <button id="latestDemo" class="link">03　界面改版</button
+        ><button id="previousDemo">02　订单回归测试</button>
+      </div>
+      <video
+        controls
+        muted
+        playsinline
+        preload="none"
+        src="/static/demo-03.mp4"
+      ></video>
+      <div id="chapters" class="cluster"></div>
+    </dialog>
+    <dialog id="importer">
+      <div class="card-title">
+        <h2>从接口定义导入</h2>
+        <button onclick="this.closest('dialog').close()">关闭</button>
+      </div>
+      <p>支持 OpenAPI 3.x、Swagger 2.0、Postman、cURL 及 server-spec.json</p>
+      <input type="file" id="file" accept=".json,.yaml,.yml,.txt" />
+      <div class="field">
+        <textarea
+          rows="8"
+          id="source"
+          placeholder="粘贴 JSON、YAML 或 cURL 命令"
+        ></textarea>
+      </div>
+      <input id="base" placeholder="可选 · API 基地址（含路径前缀）" />
+      <p class="tiny">
+        导入会替换编辑区。请先保存修改，并用环境变量替换明文凭据。
+      </p>
+      <div class="cluster">
+        <button id="parse">解析</button><button id="all">全选 / 清空</button
+        ><button class="primary" id="apply" disabled>导入选中项</button>
+      </div>
+      <p id="warnings"></p>
+      <div id="choices"></div>
+    </dialog>
+    <dialog id="runtime">
+      <div class="card-title">
+        <h2>临时服务 · stdio</h2>
+        <select id="env" style="width: auto">
+          <option value="DEV">开发</option>
+          <option value="TEST">测试</option>
+          <option value="PROD">生产</option>
+        </select>
+        <button id="start" class="primary">启动并连接</button
+        ><button id="stop">停止并关闭</button>
+      </div>
+      <p id="runtimeInfo">
+        仅运行模板和 HTTP 工具，15
+        分钟后停止。调用会发送真实请求，请先检查目标和参数。
+      </p>
+      <iframe title="MCP 调试客户端" id="client" hidden></iframe>
+    </dialog>
+    <script src="/static/shell.js"></script>
+    <script src="/static/app.js"></script>
+    <script src="/static/projects.js"></script>
+  </body>
+</html>

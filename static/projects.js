@@ -21,7 +21,10 @@ function action(id, fn, target = "status") {
     try {
       await fn();
     } catch (e) {
-      $(target).textContent = e.message;
+      if (target === "status") {
+        if ($("library").open) $("libraryNote").textContent = e.message;
+        else setStatus(e.message, true);
+      } else $(target).textContent = e.message;
     } finally {
       $(id).disabled = false;
     }
@@ -57,7 +60,8 @@ function loadSpec(spec, name = "") {
   toggleHttp();
   render();
   draft();
-  preview();
+  $("library").close();
+  dismissRail();
 }
 function path(name) {
   return "projects?name=" + encodeURIComponent(name);
@@ -65,6 +69,12 @@ function path(name) {
 async function versions() {
   const name = $("project").value;
   const rows = name ? (await jsonApi(path(name))).versions : [];
+  $("open").disabled = !rows.length;
+  $("delete").disabled = !name;
+  $("libraryNote").textContent =
+    $("project").options.length === 1
+      ? "点击工具栏的「保存」创建第一个版本。"
+      : "";
   $("versions").replaceChildren(
     ...rows.map(
       ([id, date]) => new Option("#" + id + " · " + date + " UTC", id),
@@ -96,6 +106,8 @@ async function save(copy) {
   activeName = name;
   draft();
   await projects();
+  $("library").close();
+  dismissRail();
   setStatus(name + " 已保存 #" + result.version);
 }
 $("project").onchange = versions;
@@ -125,7 +137,8 @@ function invalidate() {
 }
 $("file").onchange = async () => {
   invalidate();
-  $("source").value = await $("file").files[0].text();
+  if ($("file").files.length)
+    $("source").value = await $("file").files[0].text();
 };
 $("source").oninput = $("base").oninput = invalidate;
 action(
@@ -232,14 +245,39 @@ try {
 }
 projects().catch((e) => setStatus(e.message, true));
 const movie = $("replay").querySelector("video");
+function playEdition(version) {
+  const latest = version === 3;
+  $("latestDemo").classList.toggle("link", latest);
+  $("previousDemo").classList.toggle("link", !latest);
+  const chapters = latest
+    ? [
+        [0, "生成器"],
+        [15, "客户端"],
+        [30, "小屏与深色模式"],
+      ]
+    : [
+        [3, "导入接口"],
+        [16, "填写参数"],
+        [27, "重跑用例"],
+      ];
+  $("chapters").replaceChildren(
+    ...chapters.map(([time, title]) => {
+      const btn = document.createElement("button");
+      btn.textContent = title;
+      btn.onclick = () => {
+        movie.currentTime = time;
+        movie.play();
+      };
+      return btn;
+    }),
+  );
+  movie.src = "/static/demo-0" + version + ".mp4";
+  movie.play().catch(() => {});
+}
+$("latestDemo").onclick = () => playEdition(3);
+$("previousDemo").onclick = () => playEdition(2);
 $("replayBtn").onclick = () => {
   $("replay").showModal();
-  movie.play().catch(() => setStatus("请使用播放器控件开始播放"));
+  playEdition(3);
 };
 $("replay").onclose = () => movie.pause();
-for (const btn of $("replay").querySelectorAll("[data-second]")) {
-  btn.onclick = () => {
-    movie.currentTime = Number(btn.dataset.second);
-    movie.play();
-  };
-}

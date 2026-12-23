@@ -74,6 +74,10 @@ def install(app):
     def debugger():
         return send_from_directory(CLIENT / "static", "index.html")
 
+    @app.get("/static/client.css")
+    def client_css():
+        return send_from_directory(CLIENT / "static", "client.css")
+
     @app.get("/static/debug.js")
     def script():
         return send_from_directory(CLIENT / "static", "debug.js")

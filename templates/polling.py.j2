@@ -1,0 +1,84 @@
+import anyio
+import httpx2
+from mcp.server.mcpserver import Context
+
+
+def _task_field(body, keys, label, optional=False):
+    try:
+        return _select_response(body, {"response_keys":keys})
+    except ToolError:
+        if optional:
+            return None
+        raise ToolError("[POLL] 请检查" + label + "路径") from None
+
+
+async def _task_request(client, method, url, data=None):
+    async with client.stream(method, url, content=data) as reply:
+        if not 200 <= reply.status_code < 300:
+            raise ToolError(f"[HTTP] {reply.status_code} {method}")
+        if method == "DELETE":
+            return
+        raw = bytearray()
+        async for chunk in reply.aiter_bytes():
+            if len(raw) + len(chunk)>4194304:
+                raise ToolError("[POLL] 响应超过 4 MiB")
+            raw.extend(chunk)
+        try:
+            return reply.status_code, json.loads(raw)
+        except (ValueError, UnicodeError):
+            raise ToolError("[POLL] 提交和查询接口均需返回 JSON") from None
+
+
+async def _poll_call(config, values, ctx):
+    options = config["polling"]
+    method, url, headers, data = _prepare_http(config,values)
+    target = parse.urlsplit(url)
+    origin = parse.urlunsplit((target.scheme,target.netloc,"","",""))
+    cancel_url = None
+    terminal = False
+    try:
+        async with httpx2.AsyncClient(timeout=config["timeout"], follow_redirects=False, headers=headers) as client:
+            try:
+                with anyio.fail_after(options["deadline"]):
+                    _, body = await _task_request(client,method,url,data)
+                    task_id = _task_field(body,options["id_path"],"任务 ID")
+                    if type(task_id) not in (int,str) or not str(task_id).strip() or str(task_id) in (".","..") or len(str(task_id))>1024:
+                        raise ToolError("[POLL] 任务 ID 必须是非空字符串或整数")
+                    encoded = parse.quote(str(task_id),safe="")
+                    poll_url = origin + options["poll_path"].replace("{task_id}",encoded)
+                    if options["cancel_path"]:
+                        cancel_url = origin + options["cancel_path"].replace("{task_id}",encoded)
+                    count = 0
+                    while True:
+                        status, body = await _task_request(client,"GET",poll_url)
+                        state = _task_field(body, options["status_path"], "任务状态")
+                        if not isinstance(state,(str,int)) or not str(state).strip():
+                            raise ToolError("[POLL] 任务状态应为字符串或整数")
+                        state = str(state).strip().casefold()
+                        if state in options["failure"].split(","):
+                            terminal = True
+                            raise ToolError("[POLL] 业务端报告任务失败或已取消")
+                        if state in options["success"].split(","):
+                            terminal = True
+                            return _select_response({"status":status,"data":body},config)
+                        count += 1
+                        progress = None
+                        if options["progress_path"]:
+                            progress = _task_field(body,options["progress_path"],"进度",optional=True)
+                        if type(progress) in (float,int) and 0 <= progress <= 100:
+                            await ctx.report_progress(progress,100,"业务端处理中")
+                        else:
+                            await ctx.report_progress(count,None,f"已查询 {count} 次")
+                        await anyio.sleep(options["interval"])
+            except (anyio.get_cancelled_exc_class(), TimeoutError, httpx2.TimeoutException):
+                if cancel_url and not terminal:
+                    with anyio.move_on_after(3,shield=True):
+                        try:
+                            await _task_request(client,"DELETE",cancel_url)
+                        except Exception:
+                            pass
+                raise
+    except (TimeoutError,httpx2.TimeoutException):
+        raise ToolError("[POLL] 等待超时，请核对业务端任务状态") from None
+    except (httpx2.HTTPError,ValueError):
+        raise ToolError("[POLL] 上游连接失败，请核对业务端任务状态") from None

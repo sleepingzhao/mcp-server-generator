@@ -72,7 +72,7 @@ def _select_response(value, config):
         return {k: item[k] for k in fields}
     return [select(item) for item in value] if isinstance(value, list) else select(value)
 
-def _http_call(config: dict[str, Any], values: dict[str, Any]) -> Any:
+def _prepare_http(config,values):
     method = config["method"]
     encoded = {k:parse.quote(str(v),safe="") for k,v in values.items()}
     url = _format_value(config["url"],encoded)
@@ -91,7 +91,8 @@ def _http_call(config: dict[str, Any], values: dict[str, Any]) -> Any:
         return out
     headers, query, body = map(mapping, ("headers","query","body"))
     mode = config.get("params_mode", "auto")
-    used = {name for name in values if "{" + name + "}" in json.dumps(config)}
+    template = json.dumps({k:v for k,v in config.items() if k!="polling"})
+    used = {name for name in values if "{" + name + "}" in template}
     remaining = {key: value for key, value in values.items() if key not in used and value is not None}
     if mode == "query" or (mode == "auto" and method == "GET"): query = {**query, **remaining}
     elif mode == "body" or (mode == "auto" and method != "GET"): body = {**body, **remaining}
@@ -99,6 +100,10 @@ def _http_call(config: dict[str, Any], values: dict[str, Any]) -> Any:
     data = None
     if method != "GET" and body:
         data = json.dumps(body).encode("utf-8"); headers.setdefault("Content-Type", "application/json")
+    return method,url,headers,data
+
+def _http_call(config: dict[str, Any], values: dict[str, Any]) -> Any:
+    method,url,headers,data = _prepare_http(config,values)
     req = request.Request(url, data=data, headers=headers, method=method)
     try:
         with request.urlopen(req, timeout=config.get("timeout", 30)) as response:
@@ -145,10 +150,13 @@ def _sql_call(config, values):
         raise ToolError("[SQL] " + str(exc)) from None
 {% endif %}
 
+{% if polling %}
+{% include "polling.py.j2" %}
+{% endif %}
 {{ functions }}
 
 if __name__ == "__main__":
-{% if routes %}
+{% if routes or polling %}
     # Transport INFO logs include full endpoints and negotiated session IDs.
     import logging
     for channel in ("httpx2", "mcp.client.streamable_http", "mcp.client.sse"):

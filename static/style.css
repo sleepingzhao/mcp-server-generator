@@ -678,3 +678,24 @@ iframe {
     flex-wrap: wrap;
   }
 }
+.pollSettings .tiny {
+  margin: 6px 0 0;
+}
+.pollFields {
+  margin-top: 18px;
+}
+.pollFields > div + div,
+.pollFields details,
+.pollFields details > div {
+  margin-top: 14px;
+}
+.pollFields .row > div {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 620px) {
+  .pollFields .row {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}

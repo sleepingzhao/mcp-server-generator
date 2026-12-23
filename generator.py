@@ -44,9 +44,16 @@ def _function(tool: dict[str, Any], index: int) -> str:
         )
     args_dict = ", ".join(f'"{p["name"]}": {p["name"]}' for p in tool["params"])
     doc = tool["description"].replace('"""', "") or f"Execute {tool['name']}."
+    polling = tool["handler"] == "http" and tool["config"].get("polling")
+    meta = ', meta={"mcp-generator.dev/background": True}' if polling else ""
+    if polling:
+        context_name = "mcp_context"
+        while any(p["name"] == context_name for p in tool["params"]):
+            context_name += "_"
+        signature.insert(0, f"{context_name}: Context")
     lines = [
-        f"@mcp.tool(name={tool['name']!r})",
-        f"def tool_{index}_{tool['function_name']}({', '.join(signature)}) -> Any:",
+        f"@mcp.tool(name={tool['name']!r}{meta})",
+        f"{'async ' if polling else ''}def tool_{index}_{tool['function_name']}({', '.join(signature)}) -> Any:",
         f"    {doc!r}",
         *checks,
         f"    values = {{{args_dict}}}",
@@ -55,6 +62,13 @@ def _function(tool: dict[str, Any], index: int) -> str:
     config = tool["config"]
     if tool["handler"] == "http":
         config = {**config, "response_keys": parse_path(config["response_path"])}
+    if polling:
+        options = dict(polling)
+        for key in ("id_path", "status_path", "progress_path"):
+            options[key] = parse_path(options[key]) if options[key] else None
+        config["polling"] = options
+        lines.append(f"    return await _poll_call({config!r}, values, {context_name})")
+        return "\n".join(lines)
     if tool["handler"] == "sql":
         statement, _ = compile_select(config)
         config = {
@@ -77,6 +91,9 @@ def _server_source(spec: dict[str, Any]) -> str:
     }
     return templates.get_template("server.py.j2").render(
         http=spec["transport"] == "streamable-http",
+        polling=any(
+            t["handler"] == "http" and t["config"].get("polling") for t in spec["tools"]
+        ),
         routes=repr(routes) if routes else "",
         proxy_source=Path(__file__)
         .with_name("proxy_runtime.py")
@@ -151,6 +168,12 @@ stdio 模式可把 mcp-config.json 合并到 MCP Client 配置中，并把 serve
 ## MCP 聚合
 
 仅公开已选择的工具。服务启动和列工具无需连接上游，每次执行只连接对应的 HTTP 或 SSE 服务，不自动重试。请使用可信上游，并在进程环境设置 .env.example 中的变量。上游变更后需重新读取并导出。工具参数和结果会在本服务与上游之间传输。
+"""
+    if any(t["config"].get("polling") for t in spec["tools"]):
+        readme += """
+## HTTP 异步任务
+
+提交一次后按任务 ID 查询，成功时返回最后一次响应处理结果。请让客户端为长调用预留足够的等待时间。取消或超时时，如已获得 ID 且配置了取消路径，会尝试发送一次 DELETE。远程执行状态需向业务端确认，避免重复提交。
 """
     if drivers:
         readme += """

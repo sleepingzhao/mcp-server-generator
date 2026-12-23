@@ -35,7 +35,10 @@ class AggregateServer(MCPServer):
         try:
             with anyio.fail_after(cfg["timeout"]):
                 async with upstream_session(url, cfg["transport"], token, cfg["timeout"]) as session:
-                    return await session.call_tool(cfg["upstream"], arguments, meta={_HOPS:hops+1})
+                    kwargs = {"meta": {_HOPS:hops+1}}
+                    if context is not None:
+                        kwargs["progress_callback"] = context.report_progress
+                    return await session.call_tool(cfg["upstream"], arguments, **kwargs)
         except Exception as exc:
             reason = upstream_error(exc) or "上游调用失败，请检查传输方式、工具名和参数定义"
             raise ToolError("[PROXY] " + cfg["source"] + " · " + reason) from None

@@ -128,6 +128,7 @@ const fieldNames = {
   response_path: "响应路径",
   response_limit: "返回条数",
   response_fields: "保留字段",
+  polling: "异步任务",
   timeout: "超时",
 };
 const states = {

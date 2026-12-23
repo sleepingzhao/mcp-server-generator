@@ -215,3 +215,31 @@ class Workspaces(unittest.TestCase):
         p.click("#cfg-proxy")
         p.click("#upDiscover")
         expect(p.locator("#upList input[type=checkbox]").first).to_be_checked()
+
+    def test_background_after_refresh(self):
+        import sys
+
+        p = self.page
+        p.goto("/client/")
+        p.locator(".welcome .primary").click()
+        p.fill("#serverKey", "bg-demo")
+        p.fill("#command", sys.executable)
+        fixture = (
+            Path(__file__).resolve().parents[2] / "mcp-client" / "tests" / "fixture.py"
+        )
+        p.fill("#args", str(fixture) + "\nbg-demo")
+        p.click("#btnConnect")
+        try:
+            expect(p.locator("#title")).to_have_text("echo")
+            p.get_by_role("button", name="后台执行", exact=True).click()
+            expect(p.locator("#jobPanel")).to_contain_text("已完成")
+            p.reload()
+            expect(p.locator("#jobsBadge")).to_be_visible()
+            p.click("#jobsBtn")
+            p.get_by_role("button", name="查看结果").click()
+            expect(p.locator("#result")).to_contain_text("bg-demo")
+            p.click("#jobsBtn")
+            p.click("#clearJobs")
+            expect(p.locator("#jobList")).to_be_empty()
+        finally:
+            p.request.post(self.origin + "/client/api/disconnect?server=bg-demo")

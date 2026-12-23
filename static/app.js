@@ -430,6 +430,7 @@ function renderConfig(catalog = []) {
       ["Headers", headers],
       ["Body", body],
       ["响应处理", output],
+      ["异步任务", pollingEditor(config)],
       ["高级选项", opts, timeout],
     ]);
     return;

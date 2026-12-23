@@ -6,6 +6,7 @@ import json
 import keyword
 from nested import normalize
 from response_rules import response_options
+from polling import polling_options
 from proxy_tools import proxy_options
 from sql_tools import sql_options
 import re
@@ -184,7 +185,14 @@ def validate_spec(raw: Any) -> dict[str, Any]:
             timeout = int(config.get("timeout") or 30)
             if not 1 <= timeout <= 300:
                 raise SpecError("HTTP 超时必须在 1 到 300 秒之间")
+            try:
+                polling = polling_options(config.get("polling"))
+            except ValueError as exc:
+                raise SpecError(f"Tool {tool_name} · {exc}") from exc
+            if polling and (method == "DELETE" or response_mode == "text"):
+                raise SpecError("异步任务不支持 DELETE 提交或纯文本响应")
             config = {
+                "polling": polling,
                 "method": method,
                 "url": url,
                 "headers": _json_object(config.get("headers"), "Headers"),

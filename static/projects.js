@@ -233,9 +233,13 @@ window.addEventListener("message", (e) => {
     $("envBtn").click();
     return;
   }
-  const field = ["headers", "response_path", "sql", "proxy"].includes(
-    e.data.field,
-  )
+  const field = [
+    "headers",
+    "response_path",
+    "sql",
+    "proxy",
+    "polling",
+  ].includes(e.data.field)
     ? e.data.field
     : "url";
   const input =
@@ -346,8 +350,18 @@ try {
 projects().catch((e) => setStatus(e.message, true));
 const movie = $("replay").querySelector("video");
 const editions = {
-  5.4: [
+  6.1: [
     "latestDemo",
+    [
+      [0, "新旧对比"],
+      [4, "配置轮询"],
+      [13, "后台执行"],
+      [26, "取回与取消"],
+      [35, "失败定位"],
+    ],
+  ],
+  5.4: [
+    "proxyDemo",
     [
       [0, "新增入口"],
       [4, "接入服务"],
@@ -441,6 +455,6 @@ for (const [version, [id]] of Object.entries(editions))
   $(id).onclick = () => playEdition(Number(version));
 $("replayBtn").onclick = () => {
   $("replay").showModal();
-  playEdition(5.4);
+  playEdition(6.1);
 };
 $("replay").onclose = () => movie.pause();

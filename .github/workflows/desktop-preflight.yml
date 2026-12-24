@@ -1,0 +1,22 @@
+name: Desktop runner preflight
+on:
+  push:
+    branches: ['packaging/desktop-v6.2.0']
+    paths: ['.github/workflows/desktop-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    strategy:
+      matrix:
+        include:
+          - {os: windows-2022, arch: AMD64}
+          - {os: macos-15, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Verify native architecture
+        shell: python
+        run: |
+          import platform
+          print(platform.platform(), platform.machine())
+          assert platform.machine().lower() == "${{ matrix.arch }}".lower()

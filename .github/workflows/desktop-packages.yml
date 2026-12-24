@@ -1,0 +1,88 @@
+name: Native desktop packages v6.2.0
+on:
+  push:
+    branches: ['packaging/desktop-v6.2.0']
+    paths: ['.github/workflows/desktop-packages.yml']
+permissions: {contents: read}
+concurrency:
+  group: desktop-v620-mcp-server-generator
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build and test ${{ matrix.product }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+        product: [generator, full]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: sleepingzhao/mcp-server-generator
+          ref: '89ba7e76aa27e8693d640597dd230219d461c440'
+          path: packaging
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: sleepingzhao/mcp-server-generator
+          ref: f693e5b750643bcca1a36e55c2528b7c997a8fdf
+          path: src-generator
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: sleepingzhao/mcp-client
+          ref: 4a28465dcd2344cd283cc1c19c5ec140c1cfdbc1
+          path: src-client
+          persist-credentials: false
+      - name: Install build tool
+        run: python -m pip install uv==0.13.15
+      - name: Build, relocate, and smoke test the native UI, CLIs and offline integration
+        run: python packaging/desktop/build.py ${{ matrix.product }} --client src-client --generator src-generator --out dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-${{ matrix.product }}-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  publish:
+    name: Publish verified packages on existing v6.2.0 tag
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: verified
+          pattern: desktop-*
+          merge-multiple: true
+      - name: Recheck tag and checksums; never replace existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        working-directory: verified
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$REPO" = 'sleepingzhao/mcp-server-generator'
+          test "$(gh api "repos/$REPO/commits/v6.2.0" --jq .sha)" = 'f693e5b750643bcca1a36e55c2528b7c997a8fdf'
+          shopt -s nullglob
+          z=( *.zip ); s=( *.zip.sha256 )
+          test "${#z[@]}" -eq 4 && test "${#s[@]}" -eq 4
+          for c in "${s[@]}"; do sha256sum -c "$c"; done
+          if gh release view v6.2.0 --repo "$REPO" >/dev/null 2>&1; then
+            for file in "${z[@]}" "${s[@]}"; do
+              if gh release view v6.2.0 --repo "$REPO" --json assets --jq '.assets[].name' | grep -Fxq "$file"; then
+                mkdir -p /tmp/existing
+                gh release download v6.2.0 --repo "$REPO" --pattern "$file" --dir /tmp/existing
+                cmp "$file" "/tmp/existing/$file"
+              else
+                gh release upload v6.2.0 "$file" --repo "$REPO"
+              fi
+            done
+          else
+            gh release create v6.2.0 "${z[@]}" "${s[@]}" --verify-tag --repo "$REPO" --title 'v6.2.0 · Desktop' --notes 'MCP Server Generator 独立版不含 Client；Full 版同时含 Client，共用一个 Python 运行时。macOS Apple Silicon 下载 macos-arm64 ZIP，Windows 64 位下载 windows-x64 ZIP；解压后打开 .app / .exe，无需自行安装 Python。使用系统 WKWebView / Edge WebView2；Windows 需 Evergreen WebView2 Runtime。桌面包仅监听本机环回，关闭窗口即停止。含对应 CLI 和 SHA-256 校验文件。构建未使用开发者证书签名或 Apple 公证，请根据本机安全策略核验来源。'
+          fi

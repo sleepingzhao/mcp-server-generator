@@ -10,7 +10,10 @@ from pathlib import Path
 
 from flask import request
 
-from generator import generate_project, validate_spec
+if __package__:
+    from .generator import generate_project, validate_spec
+else:
+    from generator import generate_project, validate_spec
 
 CLIENT = Path(__file__).resolve().parent.parent / "mcp-client"
 LIMITS = """

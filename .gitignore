@@ -6,3 +6,7 @@ projects.sqlite3*
 test-cases.sqlite3*
 
 instance/client/
+
+build/
+dist/
+*.egg-info/

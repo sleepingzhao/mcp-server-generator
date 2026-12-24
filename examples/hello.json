@@ -1,0 +1,12 @@
+{
+  "name": "Hello",
+  "tools": [
+    {
+      "name": "greet",
+      "description": "生成一条欢迎消息",
+      "params": [{"name": "name", "type": "string", "description": "称呼"}],
+      "handler": "static",
+      "config": {"response": {"message": "你好，{name}！"}}
+    }
+  ]
+}

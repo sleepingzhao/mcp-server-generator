@@ -60,11 +60,56 @@
       </div>
       <div id="tools"></div>
       <footer>
+        <button class="nav" data-dialog="cliGuide" data-i="command">
+          CLI 接入
+        </button>
         <button class="nav" id="exampleBtn" data-i="layers">载入示例</button>
         <button class="nav" id="replayBtn" data-i="film">版本演示</button>
         <button class="nav" id="themeBtn" aria-label="切换明暗主题"></button>
       </footer>
     </aside>
+    <dialog id="cliGuide" aria-labelledby="cliTitle">
+      <div class="card-title">
+        <h2 id="cliTitle">CLI 接入</h2>
+        <button data-close>关闭</button>
+      </div>
+      <p>在仓库的上级目录运行。已安装可跳过第一步。</p>
+      <div class="cliLines">
+        <div>
+          <span>安装</span
+          ><code>python -m pip install ./mcp-server-generator</code
+          ><button
+            class="icon"
+            data-i="copy"
+            aria-label="复制安装命令"
+            title="复制命令"
+          ></button>
+        </div>
+        <div>
+          <span>生成示例</span
+          ><code>mcp-generate --example | mcp-generate - -o demo --json</code
+          ><button
+            class="icon"
+            data-i="copy"
+            aria-label="复制生成示例命令"
+            title="复制命令"
+          ></button>
+        </div>
+        <div>
+          <span>打开编辑器</span
+          ><code>mcp-generator-web --project demo --port 5051</code
+          ><button
+            class="icon"
+            data-i="copy"
+            aria-label="复制打开编辑器命令"
+            title="复制命令"
+          ></button>
+        </div>
+      </div>
+      <p class="tiny" role="status">
+        用自己的规格时，运行 mcp-generate server-spec.json -o my-app --json。
+      </p>
+    </dialog>
     <main>
       <header class="toolbar">
         <div class="crumb">
@@ -302,6 +347,7 @@
     <dialog id="preview">
       <div class="card-title">
         <h2>代码预览</h2>
+        <button id="downloadSpec" class="link">下载规格</button>
         <button data-close>关闭</button>
       </div>
       <div class="files">
@@ -315,7 +361,8 @@
         <button data-close>关闭</button>
       </div>
       <div class="cluster">
-        <button id="latestDemo" class="link">6.1　异步任务</button
+        <button id="latestDemo" class="link">6.2　CLI 接入</button
+        ><button id="asyncDemo">6.1　异步任务</button
         ><button id="proxyDemo">5.4　MCP 聚合</button
         ><button id="sqlDemo">5.3　数据库查询</button
         ><button id="controlsDemo">5.2　交互细节</button
@@ -330,7 +377,7 @@
         muted
         playsinline
         preload="none"
-        src="/static/demo-06.1.mp4"
+        src="/static/demo-06.2.mp4"
       ></video>
       <div id="chapters" class="cluster"></div>
     </dialog>

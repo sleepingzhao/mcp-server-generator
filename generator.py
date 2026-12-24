@@ -5,10 +5,16 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from response_rules import parse_path
-from sql_tools import DRIVERS, compile_select
-from validator import TYPE_MAP, GeneratedProject, validate_spec
-from validator import SpecError as SpecError
+if __package__:
+    from .response_rules import parse_path
+    from .sql_tools import DRIVERS, compile_select
+    from .validator import TYPE_MAP, GeneratedProject, validate_spec
+    from .validator import SpecError as SpecError
+else:
+    from response_rules import parse_path
+    from sql_tools import DRIVERS, compile_select
+    from validator import TYPE_MAP, GeneratedProject, validate_spec
+    from validator import SpecError as SpecError
 
 templates = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
@@ -141,12 +147,19 @@ def generate_project(raw: Any) -> GeneratedProject:
 需要 Python 3.10+：
 
     python -m venv .venv
-    pip install -r requirements.txt
+    # macOS / Linux
+    source .venv/bin/activate
+    # Windows PowerShell 请改用 .\\.venv\\Scripts\\Activate.ps1
+    python -m pip install -r requirements.txt
     {run_hint}
 
 ## 接入客户端
 
-stdio 模式可把 mcp-config.json 合并到 MCP Client 配置中，并把 server.py 改为绝对路径。
+stdio 模式可将 mcp-config.json 中的 command 和 server.py 改为虚拟环境 Python 与服务脚本的绝对路径。HTTP 模式请先启动服务，再使用配置中的地址。
+
+## 继续编辑
+
+安装 MCP Server Generator 后，在本目录运行 `mcp-generator-web --project .` 查看规格快照。也可以在生成器里导入 `server-spec.json`。修改后从「预览 → 下载规格」保存新规格，再运行 `mcp-generate server-spec.json -o ../next-build` 生成到新目录。手动修改的 Python 代码不会反写到规格。
 
 ## Tools
 

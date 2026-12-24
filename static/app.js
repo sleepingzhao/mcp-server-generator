@@ -555,16 +555,25 @@ function showFile(name) {
   });
   $("code").textContent = state.files[name];
 }
+function downloadFile(blob, name) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+$("downloadSpec").onclick = () => {
+  const name = "server-spec.json";
+  downloadFile(
+    new Blob([state.files[name]], { type: "application/json" }),
+    name,
+  );
+};
 async function downloadZip() {
   try {
     setStatus("打包中…");
     const response = await request("/api/download");
-    const blob = await response.blob();
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "mcp-server.zip";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    downloadFile(await response.blob(), "mcp-server.zip");
     setStatus("下载完成");
   } catch (error) {
     setStatus(error.message, true);

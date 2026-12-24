@@ -829,3 +829,51 @@ select:disabled {
 .secretField input[type="text"] + .icon {
   color: var(--blue);
 }
+
+#cliGuide {
+  width: min(736px, 94vw);
+}
+.cliLines {
+  background: var(--soft);
+  padding: 0 16px;
+  border-radius: 14px;
+}
+.cliLines > div {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+}
+.cliLines > div + div {
+  border-top: 1px solid var(--line);
+}
+.cliLines span {
+  color: var(--second);
+  font-size: 13px;
+}
+.cliLines code {
+  font: 13px/1.6 var(--mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+  white-space: normal;
+}
+.cliLines button {
+  color: var(--blue);
+}
+#cliGuide .tiny {
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .cliLines > div {
+    grid-template-columns: minmax(0, 1fr) 32px;
+    gap: 4px;
+  }
+  .cliLines button {
+    grid-area: 1/2;
+  }
+  .cliLines code {
+    grid-column: 1/-1;
+  }
+}

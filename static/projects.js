@@ -341,8 +341,14 @@ $("cache").onchange = () => {
   }
 };
 try {
-  const data = JSON.parse(localStorage.getItem(draftKey));
+  const startup = document.body.dataset.project;
+  const data = startup ? null : JSON.parse(localStorage.getItem(draftKey));
   $("cache").checked = Boolean(data);
+  if (startup) {
+    delete document.body.dataset.project;
+    loadSpec(JSON.parse(startup));
+    setStatus("已载入项目快照 · 编辑不会改写原文件");
+  }
   if (data) loadSpec(data.spec, data.name);
 } catch {
   setStatus("草稿无效", true);
@@ -350,8 +356,18 @@ try {
 projects().catch((e) => setStatus(e.message, true));
 const movie = $("replay").querySelector("video");
 const editions = {
-  6.1: [
+  6.2: [
     "latestDemo",
+    [
+      [0, "新旧对比"],
+      [7, "生成服务"],
+      [14, "调用工具"],
+      [23, "图形编辑"],
+      [34, "导出与验证"],
+    ],
+  ],
+  6.1: [
+    "asyncDemo",
     [
       [0, "新旧对比"],
       [4, "配置轮询"],
@@ -455,6 +471,6 @@ for (const [version, [id]] of Object.entries(editions))
   $(id).onclick = () => playEdition(Number(version));
 $("replayBtn").onclick = () => {
   $("replay").showModal();
-  playEdition(6.1);
+  playEdition(6.2);
 };
 $("replay").onclose = () => movie.pause();

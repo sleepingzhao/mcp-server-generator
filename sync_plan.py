@@ -1,6 +1,9 @@
 """Compare normalized tools. Never infer a deletion from a partial API document."""
 
-from validator import validate_spec
+if __package__:
+    from .validator import validate_spec
+else:
+    from validator import validate_spec
 
 
 def _summary(tool, field):

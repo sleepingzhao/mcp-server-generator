@@ -8,8 +8,12 @@ from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
-from nested import normalize
-from validator import TYPE_MAP, validate_spec
+if __package__:
+    from .nested import normalize
+    from .validator import TYPE_MAP, validate_spec
+else:
+    from nested import normalize
+    from validator import TYPE_MAP, validate_spec
 
 METHODS = {"get", "post", "patch", "put", "delete"}
 SENSITIVE = re.compile("authorization|cookie|api[-_]?key|token|password|secret", re.I)
@@ -242,9 +246,13 @@ def parse(text, base=""):
             tools = [curl(text)]
             title = "Curl API"
         else:
-            if any(isinstance(t, yaml.tokens.AliasToken) for t in yaml.scan(text)):
-                raise ValueError("请展开 YAML 别名")
-            doc = yaml.safe_load(text)
+            # Preserve JSON number types (e.g. 1e-7) when reopening an exported spec.
+            try:
+                doc = json.loads(text)
+            except json.JSONDecodeError:
+                if any(isinstance(t, yaml.tokens.AliasToken) for t in yaml.scan(text)):
+                    raise ValueError("请展开 YAML 别名")
+                doc = yaml.safe_load(text)
             if not isinstance(doc, dict):
                 raise ValueError("需要 JSON 或 YAML 对象")
             doc = json.loads(json.dumps(doc, allow_nan=False))

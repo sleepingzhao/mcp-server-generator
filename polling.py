@@ -3,7 +3,10 @@
 import re
 from urllib.parse import urlsplit
 
-from response_rules import parse_path
+if __package__:
+    from .response_rules import parse_path
+else:
+    from response_rules import parse_path
 
 
 def polling_options(raw):

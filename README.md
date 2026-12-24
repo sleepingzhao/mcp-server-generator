@@ -1,6 +1,58 @@
 # MCP Server Generator
 
-一个无需前端构建流程的本地可视化 MCP Server 生成器。通过表单定义 Tools，按需预览并下载完整项目 ZIP。
+在本机把接口文档或工具规格生成可独立运行的 Python MCP 服务。可以让自己的 AI 编程助手或脚本调用 CLI，再用图形界面审查、编辑和调试同一份 `server-spec.json`。生成过程无需模型、账号或 Web 进程。
+
+## 快速开始
+
+需要 Python 3.10+。在新虚拟环境里，进入仓库的上级目录。若还要在页面内调试，请把 [mcp-client](https://github.com/sleepingzhao/mcp-client) 放在旁边，一起安装。
+
+```bash
+python -m venv .venv
+source .venv/bin/activate   # Windows PowerShell 请改用 .\.venv\Scripts\Activate.ps1
+python -m pip install ./mcp-server-generator ./mcp-client
+mcp-generate --example | mcp-generate - -o demo --json
+mcp-client-cli --list --json --command python -- demo/server.py
+mcp-client-cli --call greet --args-json '{"name":"Lin"}' --json --command python -- demo/server.py
+mcp-generator-web --project demo
+```
+
+示例使用[本地模板](examples/hello.json)，返回「你好，Lin！」。打开 http://127.0.0.1:5050 可以继续编辑。只需生成时，安装命令中省略 `./mcp-client`，跳过两条客户端命令即可。侧栏「CLI 接入」提供三条可复制的命令，「版本演示 → 6.2」可看[完整操作](static/demo-06.2.mp4)。
+
+## 交给 AI 助手或脚本
+
+先运行 `mcp-generate --example` 获取最小规格，或直接提供 OpenAPI、Swagger、Postman、cURL 等现有文档。输入可以是 UTF-8 文件或标准输入 `-`，上限 4 MiB。下面从仓库的上级目录运行。
+
+```bash
+mcp-generate ./mcp-server-generator/examples/orders.yaml --check --json
+mcp-generate ./mcp-server-generator/examples/orders.yaml --tool quote_order --spec > order-spec.json
+mcp-generate order-spec.json -o orders --json
+```
+
+| 参数 | 用途 |
+| --- | --- |
+| `--check` | 检查规格和生成的 Python 语法，列出工具，不写项目、不启动服务 |
+| `--tool NAME` | 按解析后的工具名筛选，可重复。未知名称会报错 |
+| `--base URL` | 为接口文档指定绝对基地址 |
+| `--spec` | 标准输出只写规范化的规格 JSON，警告走标准错误 |
+| `-o DIR` | 在新目录中生成项目，默认取项目短名。不会覆盖已有目录 |
+| `--json` | 用于校验或生成。标准输出只写一个 JSON 对象，可直接解析 |
+
+成功退出码为 `0`，结果含 `ok`、`slug`、`transport`、`tools` 和 `warnings`，生成时还含绝对目录 `output` 和相对文件列表 `files`。参数、规格或文件操作错误返回 `2`，JSON 模式提供 `ok: false` 和 `error`。检查警告和目标地址后再运行服务。校验不会测试真实接口或安装依赖。
+
+**在界面和 CLI 之间往返**　用 `mcp-generator-web --project orders` 打开生成目录，也可以传入规格 JSON 文件。启动时读取一次快照，刷新会回到该快照，原文件和已有浏览器草稿保持不变。修改后选「预览 → 下载规格」，用新文件再次生成到新目录。已有编辑器可以直接通过「导入接口」加载规格。手工修改的 Python 代码不会同步回规格。
+
+请将密钥留在运行环境，在规格里用 `${ENV:TOKEN}` 引用。导入内容、生成目录、标准输出和日志可能包含业务数据。只运行已审查的服务和命令，尤其是来自第三方的规格。
+
+## 图形界面与源码运行
+
+在已安装的环境运行 `mcp-generator-web` 即可打开带三个示例工具的编辑器。安装版项目和内置 Client 的数据位于用户目录的 `.mcp-server-generator/` 下。源码版保留原有的项目数据库和配置位置。两者需要时可用规格 JSON 交换项目。
+
+若直接运行源码，在仓库中使用以下命令。此方式下 `python cli.py` 等价于 `mcp-generate`，`python app.py` 等价于 `mcp-generator-web`。
+
+```bash
+python -m pip install -r requirements.txt
+python app.py
+```
 
 ## 基础能力
 
@@ -11,20 +63,6 @@
 - 命令通过参数数组执行，不经过 shell
 - 输出 `server.py`、依赖、客户端配置、规格 JSON 和 README
 - 后端校验 Tool/参数命名、重复项、JSON 配置、URL 和超时
-
-## 启动生成器
-
-需要 Python 3.10+：
-
-```powershell
-cd mcp-server-generator
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-python app.py
-```
-
-打开 http://127.0.0.1:5050 。页面启动时已载入三个示例 Tool。
 
 ## 生成项目
 
@@ -51,18 +89,18 @@ python -m unittest discover -s tests -v
 - 选择「导入接口」，上传文件或粘贴文本，解析后勾选接口。导入会替换编辑区，先保存当前版本。
 - 支持 OpenAPI 3.0/3.1、Swagger 2.0 的 JSON 和 YAML 文档，支持本地引用、路径、查询、请求头、JSON 对象请求体、简单枚举及部分 API Key 和 Bearer 定义。相对地址需填写绝对基地址。保留响应描述供查阅，不执行响应校验。暂不解析外部引用、oneOf、anyOf 和 multipart。
 - cURL 仅解析常用 -X、-H、-d 和 JSON 数据选项。Postman 支持文件夹与 raw JSON 请求。两者以请求样例导入，检查变量和鉴权后再运行。不会执行 shell 或脚本。
-- 保存版本会追加到运行生成器的机器上的 projects.sqlite3。打开历史版本后再次保存即可回滚，另存为可复制项目。删除会清除全部版本。浏览器草稿缓存默认关闭，取消勾选会清除缓存。数据库、下载文件和草稿都不加密，请只使用环境变量占位符。
+- 源码版保存的版本会追加到仓库下的 projects.sqlite3。打开历史版本后再次保存即可回滚，另存为可复制项目。删除会清除全部版本。浏览器草稿缓存默认关闭，取消勾选会清除缓存。数据库、下载文件和草稿都不加密，请只使用环境变量占位符。
 - 命令行可执行 `python cli.py api.yaml --base https://example.org/api -o generated`。输出目录必须尚不存在。导出包括依赖、测试、Dockerfile 与 Compose 配置。用 `python -m unittest discover -s tests` 检查输出项目。HTTP 容器默认只发布到宿主机回环地址，stdio 用 `docker compose run --rm -T server`。
 
 ## 5.1 · 两个工作区
 
-将同版的 `mcp-client` 与 `mcp-server-generator` 放在同一父目录，按上面的步骤启动生成器即可。只需一个 Web 进程和一个端口。若两个仓库不在同级，可在生成器的 Python 环境中运行 `python -m pip install /path/to/mcp-client`，或安装从该仓库构建的同版 wheel，然后重启。生成器优先加载同级的配套客户端。单独使用生成器时仍可编辑、预览和导出项目。
+源码运行时，将同版的 `mcp-client` 与 `mcp-server-generator` 放在同一父目录，按上面的步骤启动生成器即可。只需一个 Web 进程和一个端口。若两个仓库不在同级，可在生成器的 Python 环境中运行 `python -m pip install /path/to/mcp-client`，或安装从该仓库构建的同版 wheel，然后重启。生成器优先加载同级的配套客户端。单独使用生成器时仍可编辑、预览和导出项目。
 
 - **侧栏「MCP Client」** 打开完整客户端。也能按 Ctrl + K 或 ⌘ + K 搜索。可同时连接多台服务、调试工具、查看历史和协议日志。点击「生成器」或按 Esc 返回，未保存的编辑、调试标签和结果会保留在当前页面。刷新会清空客户端的标签和历史。
 - **工具栏「调试」** 启动当前项目的临时服务。即使两个入口都有名为 default 的连接，停止或重启临时服务也不会断开完整客户端。
 - **侧栏「版本演示」** 选择「5.1　双工作区」可查看集成演示。第 22 秒展示停止临时调试后的连接状态，第 32 秒展示独立客户端。
 
-完整客户端的连接由本地生成器进程维护，关闭页面或返回编辑器不会自动断开。重新打开工作区可以恢复在线连接，不会自动启动保存的命令。用完请点「断开」。保存的配置和用例位于 `instance/client/` 下，文件未加密。完整客户端能启动本地命令，只运行可信命令，并保持生成器仅监听本机。
+完整客户端的连接由本地生成器进程维护，关闭页面或返回编辑器不会自动断开。重新打开工作区可以恢复在线连接，不会自动启动保存的命令。用完请点「断开」。源码版保存的配置和用例位于 `instance/client/` 下，文件未加密。完整客户端能启动本地命令，只运行可信命令，并保持生成器仅监听本机。
 
 ### 当前项目的临时调试
 
@@ -98,7 +136,7 @@ docker build --network=none -t my-mcp .
 
 侧栏「版本演示」中可选择第 04 版。示例中的订单服务、请求头和订单号都是模拟数据。按 Ctrl + K 或 ⌘ + K 可按名称或描述定位工具，也能打开导入、预览和调试窗口。
 
-与同级第 04 版 mcp-client 配合时，可在调试窗口切换标签、查找 JSON 字段、复制路径或核对 MCP 原始结果。生成的工具会报告缺失的变量名、占位符、参数路径、网络问题以及上游 HTTP 状态。HTTP 错误提示只包含状态码和方法，省略请求地址、凭据和响应正文。
+与同级配套 mcp-client 配合时，可在调试窗口切换标签、查找 JSON 字段、复制路径或核对 MCP 原始结果。生成的工具会报告缺失的变量名、占位符、参数路径、网络问题以及上游 HTTP 状态。HTTP 错误提示只包含状态码和方法，省略请求地址、凭据和响应正文。
 
 遇到 401 或 403 时，点「返回配置」可定位到当前工具的 Headers。临时服务在编辑期间仍受 15 分钟时限约束。修改后点「应用并调试」，检查参数后手动执行。相同项目、环境、HTTP 目标和输入结构下保留参数，清空旧结果。切换环境或更换 HTTP 目标时需要重新输入。用完可点「停止」或「停止并关闭」。
 
@@ -179,7 +217,7 @@ ORDER BY order_id DESC
 
 ## 6.1 · HTTP 异步任务
 
-如果接口先返回任务编号、稍后才生成结果，在 HTTP 工具的「异步任务」中勾选「提交后轮询任务结果」。直接返回结果的接口保持关闭。侧栏「版本演示」默认播放 6.1，第 13 秒开始展示后台执行。
+如果接口先返回任务编号、稍后才生成结果，在 HTTP 工具的「异步任务」中勾选「提交后轮询任务结果」。直接返回结果的接口保持关闭。侧栏「版本演示」选择 6.1，第 13 秒开始展示后台执行。
 
 例如销售报表接口接受一次 POST 提交，返回 `{"task_id":"r1"}`。随后 GET 同一服务的 `/jobs/r1`，先返回 `{"status":"running","progress":40}`，最后返回 `{"status":"completed","report":[{"city":"杭州","orders":62}]}`。
 

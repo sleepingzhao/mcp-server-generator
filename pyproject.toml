@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-server-generator"
+version = "6.2.0"
+description = "Local MCP server generator with a CLI and a web editor"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.scripts]
+mcp-generate = "mcp_server_generator.cli:main"
+mcp-generator-web = "mcp_server_generator.app:main"
+
+[tool.setuptools]
+packages = ["mcp_server_generator"]
+package-dir = {mcp_server_generator = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+mcp_server_generator = ["templates/*.j2", "static/*.js", "static/*.css", "static/index.html", "static/*.mp4", "examples/*.json", "examples/*.yaml"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}

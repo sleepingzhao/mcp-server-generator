@@ -10,7 +10,10 @@ from flask import Blueprint, request
 from jsonschema import Draft202012Validator, SchemaError
 from mcp.types import PaginatedRequestParams
 
-from proxy_runtime import check_endpoint, upstream_error, upstream_session
+if __package__:
+    from .proxy_runtime import check_endpoint, upstream_error, upstream_session
+else:
+    from proxy_runtime import check_endpoint, upstream_error, upstream_session
 
 api = Blueprint("proxy", __name__)
 VARIABLE = re.compile(r"\$\{ENV:([A-Za-z_][A-Za-z0-9_]*)\}")

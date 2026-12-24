@@ -6,7 +6,10 @@ from contextlib import closing
 
 from flask import Blueprint, current_app, request
 
-from validator import validate_spec
+if __package__:
+    from .validator import validate_spec
+else:
+    from validator import validate_spec
 
 api = Blueprint("projects", __name__)
 

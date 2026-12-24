@@ -290,3 +290,24 @@ window.addEventListener("pagehide", maskTemporaryValues);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) maskTemporaryValues();
 });
+
+const cliGuide = document.getElementById("cliGuide");
+const cliNote = cliGuide.querySelector('[role="status"]');
+const cliHint = cliNote.textContent;
+cliGuide.addEventListener("close", () => {
+  cliNote.textContent = cliHint;
+});
+cliGuide.querySelectorAll(".cliLines button").forEach((button) => {
+  button.onclick = async () => {
+    const code = button.previousElementSibling;
+    try {
+      await navigator.clipboard.writeText(code.innerText);
+      cliNote.textContent =
+        "已复制" + code.previousElementSibling.textContent + "命令";
+    } catch {
+      const selection = window.getSelection();
+      selection.selectAllChildren(code);
+      cliNote.textContent = "已选中命令，请手动复制";
+    }
+  };
+});

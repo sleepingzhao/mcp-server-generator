@@ -243,3 +243,25 @@ class Workspaces(unittest.TestCase):
             expect(p.locator("#jobList")).to_be_empty()
         finally:
             p.request.post(self.origin + "/client/api/disconnect?server=bg-demo")
+
+    def test_cli_guides_and_download(self):
+        p = self.page
+        p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        for path, command in [("/client/", "mcp-client-cli"), ("/", "mcp-generate")]:
+            p.goto(path)
+            p.click('[data-dialog="cliGuide"]')
+            expect(p.locator(".cliLines code")).to_have_count(3)
+            p.locator(".cliLines button").last.click()
+            expect(p.locator("#cliGuide .tiny")).to_contain_text("已复制")
+            text = p.evaluate("navigator.clipboard.readText()")
+            self.assertNotIn("\n", text)
+            self.assertEqual(text, p.locator(".cliLines code").last.inner_text())
+            self.assertIn(command, p.locator(".cliLines code").nth(1).inner_text())
+            p.keyboard.press("Escape")
+        p.click("#previewBtn")
+        with p.expect_download() as dl:
+            p.click("#downloadSpec")
+        self.assertEqual(dl.value.suggested_filename, "server-spec.json")
+        from app import read_project
+
+        self.assertEqual(read_project(dl.value.path())["tools"][0]["name"], "greet")

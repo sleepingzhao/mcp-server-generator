@@ -7,7 +7,10 @@ from collections import Counter
 
 from flask import Blueprint, request
 
-from sql_runtime import _readonly
+if __package__:
+    from .sql_runtime import _readonly
+else:
+    from sql_runtime import _readonly
 
 api = Blueprint("sql", __name__)
 DRIVERS = {

@@ -4,17 +4,25 @@ from __future__ import annotations
 
 import json
 import keyword
-from nested import normalize
-from response_rules import response_options
-from polling import polling_options
-from proxy_tools import proxy_options
-from sql_tools import sql_options
 import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, ValidationError
+
+if __package__:
+    from .nested import normalize
+    from .response_rules import response_options
+    from .polling import polling_options
+    from .proxy_tools import proxy_options
+    from .sql_tools import sql_options
+else:
+    from nested import normalize
+    from response_rules import response_options
+    from polling import polling_options
+    from proxy_tools import proxy_options
+    from sql_tools import sql_options
 
 
 class Settings(BaseModel):

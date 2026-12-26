@@ -4,7 +4,7 @@
 
 ## 试打包
 
-在对应仓库的 **Actions → Desktop packages → Run workflow** 选择分支并运行。默认用 main。手动运行只生成保留 7 天的 Artifacts，即使选择 Tag 也不会发布。下载后解开外层归档，里面是产品 ZIP 和对应的 SHA-256 文件。
+在对应仓库的 **Actions → Desktop packages → Run workflow** 选择分支并运行。默认用 main。手动运行只生成保留 7 天的 Artifacts，即使选择 Tag 也不会发布。verify 会重新下载全部产物，核对清单和 SHA-256。下载后解开外层归档，里面是产品 ZIP 和对应的 SHA-256 文件。
 
 - Client 使用所选提交，生成 Client 独立版。
 - Generator 使用所选提交，生成 Generator 独立版和集成 Client 的 Full 版。分支试打包配对 Client main，选择 Tag 时配对 Client 同名 Tag。两个项目的 pyproject.toml 版本须相同。

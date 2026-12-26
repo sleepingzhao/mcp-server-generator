@@ -32,11 +32,11 @@ jobs:
       version: ${{ steps.refs.outputs.version }}
       products: ${{ steps.refs.outputs.products }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: source
           persist-credentials: false
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sleepingzhao/mcp-server-generator
           ref: ${{ env.TOOLS_SHA }}
@@ -58,13 +58,13 @@ jobs:
         os: [windows-2022, macos-15]
         product: ${{ fromJSON(needs.plan.outputs.products) }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sleepingzhao/mcp-server-generator
           ref: ${{ env.TOOLS_SHA }}
           path: generator
           persist-credentials: false
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: matrix.product != 'generator'
         with:
           repository: sleepingzhao/mcp-client
@@ -79,13 +79,34 @@ jobs:
           --client client --client-sha ${{ needs.plan.outputs.client }}
           --generator generator --generator-sha ${{ needs.plan.outputs.source }}
           --out dist
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.product }}-${{ matrix.os }}
           path: dist/*
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  verify:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sleepingzhao/mcp-server-generator
+          ref: ${{ env.TOOLS_SHA }}
+          path: tools
+          sparse-checkout: desktop
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: verified
+          pattern: desktop-*
+          merge-multiple: true
+      - name: Verify uploaded packages without publishing
+        run: python3 tools/desktop/release.py verify ${{ needs.plan.outputs.version }}
 
   publish:
     if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
@@ -95,14 +116,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sleepingzhao/mcp-server-generator
           ref: ${{ env.TOOLS_SHA }}
           path: tools
           sparse-checkout: desktop
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: verified
           pattern: desktop-*

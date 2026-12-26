@@ -170,6 +170,11 @@ if __name__ == "__main__":
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
             for key, value in values.items():
                 print(f"{key}={value}", file=stream)
+    elif sys.argv[1] == "verify":
+        for path in verify(
+            Path("verified"), PRODUCTS[repo], version_for(sys.argv[2], "")
+        ):
+            print(f"Verified {path.name}")
     elif sys.argv[1] == "publish" and tag and os.environ["GITHUB_EVENT_NAME"] == "push":
         publish(
             repo,
@@ -179,4 +184,4 @@ if __name__ == "__main__":
             Path("verified"),
         )
     else:
-        sys.exit("Expected plan or a tag push for publish")
+        sys.exit("Expected plan, verify or a tag push for publish")

@@ -80,3 +80,23 @@ class ReleaseTests(unittest.TestCase):
         run.side_effect = fake
         with self.assertRaisesRegex(ValueError, "Refusing"):
             release.publish(release.CLIENT, "v7.0.1", "a", "a", self.root)
+
+    @unittest.skipIf(sys.version_info < (3, 11), "publish uses runner Python 3.11+")
+    @patch("desktop.release.resolve", return_value="a")
+    @patch("desktop.release.subprocess.run")
+    def test_create_or_fill_missing_assets(self, run, resolve):
+        args = release.CLIENT, "v7.0.1", "a", "a", self.root
+        run.return_value.returncode = 1
+        release.publish(*args)
+        create = run.call_args.args[0]
+        self.assertEqual(create[:4], ["gh", "release", "create", "v7.0.1"])
+        self.assertIn("--verify-tag", create)
+        self.assertEqual(set(create[-4:]), set(self.root.iterdir()))
+
+        run.return_value.returncode = 0
+        run.return_value.stdout = '{"assets":[]}'
+        release.publish(*args)
+        upload = run.call_args.args[0]
+        self.assertEqual(upload[:4], ["gh", "release", "upload", "v7.0.1"])
+        self.assertNotIn("--clobber", upload)
+        self.assertEqual(set(upload[-4:]), set(self.root.iterdir()))

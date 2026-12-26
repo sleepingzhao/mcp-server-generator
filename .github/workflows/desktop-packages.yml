@@ -1,0 +1,115 @@
+name: Desktop packages
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tools_sha:
+        description: Generator revision containing the desktop scripts for Client
+        required: true
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TOOLS_SHA: ${{ inputs.tools_sha || github.sha }}
+
+jobs:
+  plan:
+    if: >-
+      !github.event.deleted &&
+      ((github.repository == 'sleepingzhao/mcp-server-generator' && !inputs.tools_sha) ||
+       (github.repository == 'sleepingzhao/mcp-client' && inputs.tools_sha != ''))
+    runs-on: ubuntu-latest
+    outputs:
+      source: ${{ steps.refs.outputs.source }}
+      client: ${{ steps.refs.outputs.client }}
+      version: ${{ steps.refs.outputs.version }}
+      products: ${{ steps.refs.outputs.products }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: sleepingzhao/mcp-server-generator
+          ref: ${{ env.TOOLS_SHA }}
+          path: tools
+          sparse-checkout: desktop
+          persist-credentials: false
+      - id: refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/desktop/release.py plan
+
+  build:
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+        product: ${{ fromJSON(needs.plan.outputs.products) }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: sleepingzhao/mcp-server-generator
+          ref: ${{ env.TOOLS_SHA }}
+          path: generator
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        if: matrix.product != 'generator'
+        with:
+          repository: sleepingzhao/mcp-client
+          ref: ${{ needs.plan.outputs.client }}
+          path: client
+          persist-credentials: false
+      - run: python -m pip install uv==0.13.15
+      - name: Build, unpack and test native UI, CLI and offline integration
+        run: >-
+          python generator/desktop/build.py ${{ matrix.product }}
+          --version ${{ needs.plan.outputs.version }}
+          --client client --client-sha ${{ needs.plan.outputs.client }}
+          --generator generator --generator-sha ${{ needs.plan.outputs.source }}
+          --out dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-${{ matrix.product }}-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: sleepingzhao/mcp-server-generator
+          ref: ${{ env.TOOLS_SHA }}
+          path: tools
+          sparse-checkout: desktop
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: verified
+          pattern: desktop-*
+          merge-multiple: true
+      - name: Recheck tags, files and checksums before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source }}
+          CLIENT_SHA: ${{ needs.plan.outputs.client }}
+        run: python3 tools/desktop/release.py publish

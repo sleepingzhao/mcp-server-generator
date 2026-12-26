@@ -2,6 +2,8 @@
 
 在本机把接口文档或工具规格生成可独立运行的 Python MCP 服务。可以让自己的 AI 编程助手或脚本调用 CLI，再用图形界面审查、编辑和调试同一份 `server-spec.json`。生成过程无需模型、账号或 Web 进程。
 
+[下载桌面版](https://github.com/sleepingzhao/mcp-server-generator/releases/latest) · [桌面试打包与正式发布](RELEASING.md)
+
 ## 快速开始
 
 需要 Python 3.10+。在新虚拟环境里，进入仓库的上级目录。若还要在页面内调试，请把 [mcp-client](https://github.com/sleepingzhao/mcp-client) 放在旁边，一起安装。

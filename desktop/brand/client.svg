@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="MCP Client">
+  <defs>
+    <linearGradient id="tile" x2=".85" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#2d4966"/><stop offset=".49" stop-color="#172e46"/><stop offset="1" stop-color="#0b1a2d"/></linearGradient>
+    <linearGradient id="edge" x2=".35" y2="1"><stop stop-color="#89a1b6" stop-opacity=".75"/><stop offset=".45" stop-color="#294159"/><stop offset="1" stop-color="#0b1626"/></linearGradient>
+    <linearGradient id="gold" x2=".6" y2="1"><stop stop-color="#ffe4aa"/><stop offset=".56" stop-color="#edc174"/><stop offset="1" stop-color="#cf9955"/></linearGradient>
+    <linearGradient id="porcelain" x2=".6" y2="1"><stop stop-color="#fff8e7"/><stop offset="1" stop-color="#cfdae0"/></linearGradient>
+  </defs>
+  <rect x="16" y="18" width="224" height="224" rx="53" fill="#071222" opacity=".15"/>
+  <rect x="16.5" y="15.5" width="223" height="223" rx="52.5" fill="url(#tile)" stroke="url(#edge)" stroke-width="2"/>
+  <!-- Two open links, joined by a single signal stroke. -->
+  <g fill="none" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M111 106l20-20c13-13 32-13 44-1s12 31-1 44l-20 20" stroke="url(#porcelain)"/>
+    <path d="M145 150l-20 20c-13 13-32 13-44 1s-12-31 1-44l20-20" stroke="url(#gold)"/>
+    <path d="M110 146l36-36" stroke="#efc47d"/>
+  </g>
+</svg>

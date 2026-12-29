@@ -14,7 +14,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from release import TITLES
+from check_brand import validate as validate_brand
+from release import ARCHIVES, TITLES
 
 P = argparse.ArgumentParser()
 P.add_argument("sku", choices=["client", "generator", "full"])
@@ -127,6 +128,34 @@ site = Path(
 script = Path(__file__).resolve().parent / "host.py"
 shutil.copy2(script, data / "host.py")
 (data / "variant.txt").write_text(sku)
+brand_root = script.parent / "brand"
+art = "client" if sku == "client" else "studio"
+suffix = ".icns" if mac else ".ico"
+icon_file = data / ("AppIcon" + suffix)
+shutil.copy2(brand_root / (art + suffix), icon_file)
+# Brand the staged desktop pages only. Browser/CLI installs keep their original API and UI.
+for product in deps:
+    is_client = product == "client"
+    static = site / ("mcp_client_kit" if is_client else "mcp_server_generator") / "static"
+    page = static / "index.html"
+    markup = page.read_text(encoding="utf-8")
+    old = "MCP Client" if is_client else "MCP Generator"
+    new = "MCP Client" if is_client else "MCP Studio"
+    for element in ("title", "h1"):
+        anchor = f"<{element}>{old}</{element}>"
+        assert markup.count(anchor) == 1, anchor
+        markup = markup.replace(anchor, f"<{element}>{new}</{element}>")
+    rel = "static/desktop-icon.svg" if is_client else "/static/desktop-icon.svg"
+    src = "client" if is_client else "studio"
+    shutil.copy2(brand_root / (src + ".svg"), static / "desktop-icon.svg")
+    markup, count = re.subn(
+        r'<span class="mark" data-i="(?:terminal|cube)"></span>',
+        f'<img class="desktop-logo" width="34" height="34" src="{rel}" alt="">',
+        markup, count=1,
+    )
+    assert count == 1
+    markup = markup.replace("</head>", f'<link rel="icon" type="image/svg+xml" href="{rel}"></head>', 1)
+    page.write_text(markup, encoding="utf-8")
 # Keep runnable examples, generator templates and runtime .py source. Remove legacy demo videos
 # (latest remains offline, old-version buttons hidden rather than made into broken controls).
 if "generator" in deps:
@@ -211,6 +240,7 @@ manifest = json.loads(
         {
             "version": tag,
             "product": sku,
+            "display_name": title,
             "os": platform.system(),
             "arch": platform.machine(),
             "python": pver,
@@ -236,6 +266,7 @@ if mac:
         "CFBundleIdentifier": "com.github.sleepingzhao.mcpdesktop." + sku,
         "CFBundleName": title,
         "CFBundleDisplayName": title,
+        "CFBundleIconFile": "AppIcon.icns",
         "CFBundleShortVersionString": tag,
         "CFBundleVersion": tag,
         "CFBundlePackageType": "APPL",
@@ -286,6 +317,7 @@ class Launcher {
                 "/nologo",
                 "/optimize+",
                 "/platform:x64",
+                *(["/win32icon:" + str(icon_file)] if mod is None else []),
                 "/reference:System.Windows.Forms.dll",
                 "/target:" + ("exe" if mod else "winexe"),
                 "/out:" + str(exedir / (name + ".exe")),
@@ -293,6 +325,7 @@ class Launcher {
             ]
         )
 guide = f"""{title} {tag} | {"macOS Apple Silicon" if mac else "Windows x64"}
+Edition: {sku}. The standalone and Full Studio downloads share the same app name and icon; extract into separate folders to keep both. Data directories and bundle identifiers remain edition-specific.
 Open {"the .app in Finder" if mac else title + ".exe after Extract All"}. No pip or Python installation needed.
 The UI uses the operating system's {"WKWebView" if mac else "Microsoft Edge WebView2 Evergreen Runtime (install from Microsoft if absent)"}, not bundled Chromium.
 Portable app, not a system-wide install. Close its window to quit both UI and its private loopback listener.
@@ -304,7 +337,7 @@ Generator variants include the current demo video. Historical demos remain in th
 """
 (data / "README-desktop.txt").write_text(guide, encoding="utf-8")
 osname = "macos-arm64" if mac else "windows-x64"
-out = a.out / f"{title.replace(' ', '-')}-{tag}-{osname}.zip"
+out = a.out / f"{ARCHIVES[sku]}-{tag}-{osname}.zip"
 if mac:
     run(["codesign", "--force", "--deep", "--sign", "-", "--timestamp=none", pkg])
     run(["codesign", "--verify", "--deep", "--strict", pkg])
@@ -314,6 +347,7 @@ else:
         for f in sorted(pkg.rglob("*")):
             if f.is_file():
                 z.write(f, f.relative_to(pkg.parent))
+validate_brand(out, sku, title, mac)
 # Execute the *unpacked download* in a different directory with spaces, with no project or system Python on sys.path.
 test = base / "fresh unpack location"
 test.mkdir()

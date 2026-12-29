@@ -1,5 +1,7 @@
 # MCP Server Generator
 
+**桌面版：MCP Studio**（macOS Apple Silicon / Windows x64）。独立版和集成 Client 的 Full 版使用同一个应用名与图标，下载文件名中的 `Full` 用来区分。若两版都要保留，请解压到不同目录。 [下载发布版](https://github.com/sleepingzhao/mcp-server-generator/releases/latest)
+
 在本机把接口文档或工具规格生成可独立运行的 Python MCP 服务。可以让自己的 AI 编程助手或脚本调用 CLI，再用图形界面审查、编辑和调试同一份 `server-spec.json`。生成过程无需模型、账号或 Web 进程。
 
 [下载桌面版](https://github.com/sleepingzhao/mcp-server-generator/releases/latest) · [桌面试打包与正式发布](RELEASING.md)

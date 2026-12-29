@@ -19,6 +19,13 @@ class ReleaseTests(unittest.TestCase):
             digest = hashlib.sha256(b"test").hexdigest()
             (self.root / (name + ".sha256")).write_text(f"{digest}  {name}\n")
 
+    def test_studio_editions_have_one_app_name_and_distinct_downloads(self):
+        self.assertEqual(release.TITLES["generator"], "MCP Studio")
+        self.assertEqual(release.TITLES["full"], "MCP Studio")
+        self.assertEqual(release.ARCHIVES["generator"], "MCP-Studio")
+        self.assertEqual(release.ARCHIVES["full"], "MCP-Studio-Full")
+        self.assertEqual(len(set(release.ARCHIVES.values())), 3)
+
     def test_version(self):
         for version, tag in [
             ("7.0.1", "v7.0.2"),

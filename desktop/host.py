@@ -20,12 +20,8 @@ from werkzeug.serving import make_server
 
 BASE = Path(__file__).resolve().parent
 SKU = (BASE / "variant.txt").read_text().strip()
-TITLES = {
-    "client": "MCP Client",
-    "generator": "MCP Server Generator",
-    "full": "MCP Server Generator Full",
-}
-TITLE = TITLES[SKU]
+TITLE = json.loads((BASE / "BUILD-INFO.json").read_text(encoding="utf-8"))["display_name"]
+ICON = BASE / ("AppIcon.icns" if sys.platform == "darwin" else "AppIcon.ico")
 TEST = "--desktop-smoke" in sys.argv[1:]
 OUT = Path(sys.argv[sys.argv.index("--desktop-smoke") + 1]) if TEST else None
 home = Path.home()
@@ -166,7 +162,9 @@ def start():
                     )
                 except Exception:
                     title = heading = None
-                if title in ("MCP Client", "MCP Generator") and heading:
+                if title == heading == TITLE and window.evaluate_js(
+                    "document.querySelector('.desktop-logo')?.naturalWidth > 0"
+                ):
                     break
                 time.sleep(0.15)
             else:
@@ -190,6 +188,7 @@ def start():
         webview.start(
             test_window if TEST else None,
             gui="cocoa" if sys.platform == "darwin" else "edgechromium",
+            icon=str(ICON),
             private_mode=True,
             debug=False,
         )

@@ -13,9 +13,10 @@ GENERATOR = "sleepingzhao/mcp-server-generator"
 PRODUCTS = {CLIENT: ["client"], GENERATOR: ["generator", "full"]}
 TITLES = {
     "client": "MCP Client",
-    "generator": "MCP Server Generator",
-    "full": "MCP Server Generator Full",
+    "generator": "MCP Studio",
+    "full": "MCP Studio",
 }
+ARCHIVES = {"client": "MCP-Client", "generator": "MCP-Studio", "full": "MCP-Studio-Full"}
 PLATFORMS = ("windows-x64", "macos-arm64")
 
 
@@ -72,7 +73,7 @@ def plan(repo, source, tag):
 
 def verify(folder, products, version):
     zips = [
-        f"{TITLES[p].replace(' ', '-')}-{version}-{os_name}.zip"
+        f"{ARCHIVES[p]}-{version}-{os_name}.zip"
         for p in products
         for os_name in PLATFORMS
     ]
@@ -95,7 +96,7 @@ def publish(repo, tag, source, client, folder):
     notes = (
         "MCP Client 独立桌面版。"
         if repo == CLIENT
-        else "Generator 独立版不含 Client，Full 版集成同版本 Client。"
+        else "MCP Studio 独立版只提供生成器；Full 包另含同版本 MCP Client。两版应用均显示为 MCP Studio，使用同一图标；需要两版并存请解压到不同目录，不要覆盖。"
     )
     notes += (
         "macOS Apple Silicon 请选择 macos-arm64，Windows 64 位请选择 windows-x64。"
